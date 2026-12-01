@@ -3187,7 +3187,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 return (
                     f'<div style="margin-top:{pad_top}px; background:{bg_grad}; border:2px solid {border_col}; border-radius:18px; padding:1.35rem 1rem; text-align:center; box-shadow:var(--shadow);">'
                     f'<div style="font-size:1.45rem; margin-bottom:8px;">{medal} <span style="font-size:0.85rem; font-weight:800; color:{border_col};">{title}</span></div>'
-                    f'<img src="{html.escape(_ph)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'{_fb}\'" style="width:102px; height:102px; border-radius:50%; object-fit:cover; object-position:top; border:4px solid {border_col}; padding:2px; margin-bottom:10px; box-shadow:0 6px 14px -4px rgba(15,23,42,0.22);">'
+                    f'<img src="{html.escape(_ph)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'{_fb}\'" style="width:136px; height:136px; border-radius:50%; object-fit:cover; object-position:top; border:4px solid {border_col}; padding:3px; margin-bottom:12px; box-shadow:0 8px 18px -4px rgba(15,23,42,0.26);">'
                     f'<div style="font-size:1.12rem; font-weight:800; color:var(--ink); margin-bottom:8px;">{html.escape(_nm)}</div>'
                     f'{_stats_html}'
                     '</div>'
