@@ -371,38 +371,61 @@ h4 {{ font-size: 1.02rem !important; font-weight: 700 !important; color: var(--i
     margin-bottom: 1rem !important;
 }}
 
-/* ── Modern Pill Tabs ── */
+/* ── Action Bar Tabs (Matching Reference Design) ── */
 [data-testid="stTabs"] [role="tablist"] {{
-    gap: 6px;
-    background: var(--surface);
-    padding: 6px;
-    border-radius: 12px;
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
-    margin-bottom: 1.2rem;
-    overflow-x: auto;
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    background: var(--surface) !important;
+    padding: 0 12px 0 0 !important;
+    border-radius: 10px !important;
+    border: 1px solid var(--line) !important;
+    box-shadow: var(--shadow) !important;
+    margin-bottom: 1.2rem !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
 }}
 [data-testid="stTabs"] [data-baseweb="tab"] {{
+    height: 44px !important;
     background: transparent !important;
-    color: var(--muted) !important;
+    color: var(--ink-2) !important;
     font-weight: 600 !important;
-    font-size: 0.88rem !important;
-    padding: 0.5rem 0.95rem !important;
-    border-radius: 8px !important;
+    font-size: 0.86rem !important;
+    padding: 0 14px !important;
+    border-radius: 0 !important;
     border: none !important;
-    transition: all 0.15s ease;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}}
+[data-testid="stTabs"] [data-baseweb="tab"] p {{
+    color: var(--ink-2) !important;
+    font-weight: 600 !important;
+    margin: 0 !important;
 }}
 [data-testid="stTabs"] [data-baseweb="tab"]:hover {{
     background: var(--surface-2) !important;
     color: var(--ink) !important;
 }}
-[data-testid="stTabs"] [aria-selected="true"] {{
-    background: var(--brand) !important;
-    color: #ffffff !important;
-    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+[data-testid="stTabs"] [data-baseweb="tab"]:hover p {{
+    color: var(--ink) !important;
 }}
-[data-testid="stTabs"] [aria-selected="true"] p {{ color: #ffffff !important; font-weight: 700 !important; }}
-[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{ display: none !important; }}
+[data-testid="stTabs"] [aria-selected="true"] {{
+    background: #2563eb !important;
+    color: #ffffff !important;
+    border-radius: 8px 0 0 8px !important;
+    border-bottom: 3px solid #dc2626 !important;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25) !important;
+}}
+[data-testid="stTabs"] [aria-selected="true"] p,
+[data-testid="stTabs"] [aria-selected="true"] span {{
+    color: #ffffff !important;
+    font-weight: 700 !important;
+}}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{
+    display: none !important;
+}}
 
 /* ── Inputs & Buttons ── */
 .stTextInput input, .stNumberInput input, .stSelectbox select, .stDateInput input, [data-baseweb="select"] > div {{
