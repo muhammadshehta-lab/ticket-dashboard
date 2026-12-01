@@ -144,6 +144,37 @@ def update_user_role_dname_aname_sheet(uname, role, dname, aname):
                 ws.update_cell(row, 3, str(role))
     except Exception: pass
 
+def encode_profile_photo_b64(uploaded_file) -> str:
+    img = Image.open(uploaded_file).convert("RGB")
+    w, h = img.size
+    side = min(w, h)
+    left = (w - side) // 2
+    top = max(0, int((h - side) * 0.2))
+    img = img.crop((left, top, left + side, top + side)).resize((220, 220), Image.Resampling.LANCZOS)
+    buf = BytesIO()
+    img.save(buf, format="JPEG", quality=75, optimize=True)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    if len(b64) > 45000:
+        buf = BytesIO()
+        img.save(buf, format="JPEG", quality=50, optimize=True)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:image/jpeg;base64,{b64}"
+
+def update_sheet_user_photo(uname: str, photo_str: str) -> bool:
+    try:
+        scopes = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive"]
+        if "gspread" in st.secrets and "credentials" in st.secrets["gspread"]:
+            creds = Credentials.from_service_account_info(json.loads(st.secrets["gspread"]["credentials"]), scopes=scopes)
+            client = gspread.authorize(creds)
+            ws = client.open("AlDawaa Tickets Data").worksheet("Users")
+            cell = ws.find(str(uname), in_column=1)
+            if cell:
+                ws.update_cell(cell.row, 7, str(photo_str))
+                return True
+    except Exception as e:
+        st.error(f"Error saving photo: {e}")
+    return False
+
 def notify_admin_whatsapp(logged_in_user):
     try:
         if "whatsapp" in st.secrets and "api_key" in st.secrets["whatsapp"]:
@@ -1502,6 +1533,18 @@ if st.session_state.page == "settings":
                         else:
                             delete_user_from_sheet(uname)
                             st.success("Deleted completely from Google Sheets!"); time.sleep(1); st.cache_data.clear(); st.rerun()
+                    st.markdown("---")
+                    ph_c1, ph_c2 = st.columns([1, 3])
+                    with ph_c1:
+                        _cur_ph = u_data.get("photo", "") or "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+                        st.markdown(f'<img src="{html.escape(_cur_ph)}" referrerpolicy="no-referrer" style="width:76px; height:76px; border-radius:50%; object-fit:cover; object-position:top; border:2px solid #2563eb;">', unsafe_allow_html=True)
+                    with ph_c2:
+                        up_ph = st.file_uploader("📷 Upload Profile Photo (JPG / PNG)", type=["jpg", "jpeg", "png", "webp"], key=f"up_ph_{uname}")
+                        if up_ph is not None:
+                            if st.button("💾 Save Photo to Sheet", key=f"btn_ph_{uname}", use_container_width=True):
+                                b64_uri = encode_profile_photo_b64(up_ph)
+                                if update_sheet_user_photo(uname, b64_uri):
+                                    st.success("✅ Photo uploaded & saved!"); time.sleep(1); st.cache_data.clear(); st.rerun()
 
         with atab4:
             st.markdown("### 📜 System Access Logs")
