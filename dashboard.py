@@ -1827,7 +1827,7 @@ with tabs[0]:
                     _q_latest = set(df_q_filtered[df_q_filtered["Parsed_Date"] == _latest_day]["Display_Expert"].dropna().tolist())
                 _mvp_grp["Zero_Err"] = _mvp_grp["Assigned By"].apply(lambda x: 0 if x in _q_latest else 1)
                 _mvp_grp["AFR_fill"] = _mvp_grp["AFR"].fillna(999)
-                _mvp_row = _mvp_grp.sort_values(by=["Zero_Err", "Tickets", "AFR_fill"], ascending=[False, False, True]).iloc[0]
+                _mvp_row = _mvp_grp.sort_values(by=["Zero_Err", "Tickets", "AFR_fill", "Assigned By"], ascending=[False, False, True, True], kind="mergesort").iloc[0]
                 _mvp_name = str(_mvp_row["Assigned By"])
                 _mvp_tix = int(_mvp_row["Tickets"])
                 _mvp_afr = fmt_m(_mvp_row["AFR"])
@@ -2429,10 +2429,16 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
             sc_g["_sort_inc"] = sc_g["Prospected Incentive"].astype(str).str.replace(',', '', regex=False).str.replace(' EGP', '', regex=False).astype(float)
             sc_g["_sort_qual"] = sc_g["Service Quality"].astype(str).str.replace('%', '', regex=False).astype(float)
             sc_g["_sort_achiev"] = sc_g["% Achievement from Target"].astype(str).str.replace('%', '', regex=False).astype(float)
-            sc_g["_rank_score"] = (sc_g["_sort_inc"] * 100000) + (sc_g["_sort_qual"] * 1000) + (sc_g["_sort_achiev"] * 10)
-            sc_g.sort_values(by="_rank_score", ascending=False, inplace=True)
-            sc_g.insert(0, "Rank", sc_g["_rank_score"].rank(method="min", ascending=False).astype(int).astype(str))
-            sc_g.drop(columns=["_sort_inc", "_sort_qual", "_sort_achiev", "_rank_score", "Base Achievement", "Qty Bonus", "Qual Bonus"], inplace=True, errors="ignore")
+            sc_g["_sort_cpd"] = pd.to_numeric(sc_g["Cases/Day"], errors="coerce").fillna(0.0)
+            sc_g["_sort_tix"] = pd.to_numeric(sc_g["Tickets Count"], errors="coerce").fillna(0)
+            sc_g.sort_values(
+                by=["_sort_inc", "_sort_qual", "_sort_achiev", "_sort_cpd", "_sort_tix", "Expert"],
+                ascending=[False, False, False, False, False, True],
+                kind="mergesort",
+                inplace=True,
+            )
+            sc_g.insert(0, "Rank", [str(i) for i in range(1, len(sc_g) + 1)])
+            sc_g.drop(columns=["_sort_inc", "_sort_qual", "_sort_achiev", "_sort_cpd", "_sort_tix", "Base Achievement", "Qty Bonus", "Qual Bonus"], inplace=True, errors="ignore")
             
             cols_order = ["Rank"] + [c for c in sc_g.columns if c != "Rank"]
             sc_g = sc_g[cols_order]
@@ -2839,10 +2845,17 @@ if "👥 Team Performance & KPIs" in tabs_list:
             sc["_sort_inc"] = sc["Prospected Incentive"].astype(str).str.replace(',', '', regex=False).str.replace(' EGP', '', regex=False).astype(float)
             sc["_sort_qual"] = sc["Service Quality"].astype(str).str.replace('%', '', regex=False).astype(float)
             sc["_sort_achiev"] = sc["% Achievement from Target"].astype(str).str.replace('%', '', regex=False).astype(float)
-            sc["_rank_score"] = (sc["_sort_inc"] * 100000) + (sc["_sort_qual"] * 1000) + (sc["_sort_achiev"] * 10)
-            sc.sort_values(by="_rank_score", ascending=False, inplace=True)
-            sc.insert(0, "Rank", sc["_rank_score"].rank(method="min", ascending=False).astype(int).astype(str))
-            sc.drop(columns=["_sort_inc", "_sort_qual", "_sort_achiev", "_rank_score", "Base Achievement", "Qty Bonus", "Qual Bonus"], inplace=True)
+            sc["_sort_cpd"] = pd.to_numeric(sc["Cases/Day"], errors="coerce").fillna(0.0)
+            sc["_sort_tix"] = pd.to_numeric(sc["Tickets Count"], errors="coerce").fillna(0)
+            sc["_sort_afr"] = pd.to_numeric(sc["_AFR_val"], errors="coerce").fillna(999999.0)
+            sc.sort_values(
+                by=["_sort_inc", "_sort_qual", "_sort_achiev", "_sort_cpd", "_sort_tix", "_sort_afr", "Expert"],
+                ascending=[False, False, False, False, False, True, True],
+                kind="mergesort",
+                inplace=True,
+            )
+            sc.insert(0, "Rank", [str(i) for i in range(1, len(sc) + 1)])
+            sc.drop(columns=["_sort_inc", "_sort_qual", "_sort_achiev", "_sort_cpd", "_sort_tix", "_sort_afr", "Base Achievement", "Qty Bonus", "Qual Bonus"], inplace=True)
         else: sc.insert(0, "Rank", [])
             
         cols_sc = ["Rank"] + [col for col in sc.columns if col != "Rank"]
