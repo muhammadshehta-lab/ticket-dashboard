@@ -1840,7 +1840,7 @@ with tabs[0]:
                 st.markdown(f"""
                 <div style="background: linear-gradient(135deg, rgba(37,99,235,0.10) 0%, rgba(245,158,11,0.10) 100%); border: 1px solid rgba(245,158,11,0.35); border-radius: 16px; padding: 14px 20px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
                     <div style="display:flex; align-items:center; gap:14px;">
-                        <img src="{html.escape(_mvp_photo)}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width:62px; height:62px; border-radius:50%; object-fit:cover; object-position:top; border:3px solid #f59e0b; padding:2px;">
+                        <img src="{html.escape(_mvp_photo)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width:62px; height:62px; border-radius:50%; object-fit:cover; object-position:top; border:3px solid #f59e0b; padding:2px;">
                         <div>
                             <div style="font-size:0.75rem; font-weight:800; color:#d97706; text-transform:uppercase; letter-spacing:0.06em;">🌟 MVP Spotlight · نجم آخر يوم عمل ({_latest_day})</div>
                             <div style="font-size:1.2rem; font-weight:800; color:var(--ink);">{html.escape(_mvp_name)}</div>
@@ -2712,7 +2712,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
                     break
             st.markdown(f'''
             <div style="display: flex; align-items: center; background: #ffffff; padding: 1.2rem; border-radius: 12px; border: 1px solid #cbd5e1; margin-bottom: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-                <img src="{p_photo}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width: 85px; height: 85px; border-radius: 50%; object-fit: cover; object-position: top; border: 3px solid #2563eb; padding: 2px; margin-right: 1.5rem;">
+                <img src="{p_photo}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width: 85px; height: 85px; border-radius: 50%; object-fit: cover; object-position: top; border: 3px solid #2563eb; padding: 2px; margin-right: 1.5rem;">
                 <div>
                     <h2 style="margin: 0 !important; padding: 0 !important; font-size: 1.6rem !important; color: #0f172a;">{target_agent_photo}</h2>
                     <span style="color: #64748b; font-weight: 700; font-size: 0.95rem;">{p_role}</span>
@@ -3077,29 +3077,30 @@ if "👥 Team Performance & KPIs" in tabs_list:
             def _podium_card(row, medal, title, border_col, bg_grad, pad_top):
                 _nm = str(row["Expert"])
                 _ph = _get_expert_photo(_nm)
+                _fb = "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
                 _can_see_nums = is_admin() or (is_exp and _nm == aname)
                 if _can_see_nums:
-                    _stats_html = f"""
-                    <div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-                        <span style="background:var(--surface); border:1px solid var(--line); padding:4px 9px; border-radius:8px; font-size:0.8rem; font-weight:700; color:var(--ink);">🎯 {row['% Achievement from Target']}</span>
-                        <span style="background:var(--surface); border:1px solid var(--line); padding:4px 9px; border-radius:8px; font-size:0.8rem; font-weight:700; color:#10b981;">✅ {row['Service Quality']}</span>
-                    </div>
-                    <div style="font-size:0.82rem; color:var(--muted); font-weight:700;">{row['Cases/Day']} Cases/Day · AFR {row['AFR']}</div>
-                    """
+                    _stats_html = (
+                        '<div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">'
+                        f'<span style="background:var(--surface); border:1px solid var(--line); padding:4px 9px; border-radius:8px; font-size:0.8rem; font-weight:700; color:var(--ink);">🎯 {row["% Achievement from Target"]}</span>'
+                        f'<span style="background:var(--surface); border:1px solid var(--line); padding:4px 9px; border-radius:8px; font-size:0.8rem; font-weight:700; color:#10b981;">✅ {row["Service Quality"]}</span>'
+                        '</div>'
+                        f'<div style="font-size:0.82rem; color:var(--muted); font-weight:700;">{row["Cases/Day"]} Cases/Day · AFR {row["AFR"]}</div>'
+                    )
                 else:
-                    _stats_html = f"""
-                    <div style="margin-top:4px;">
-                        <span style="background:var(--surface); border:1px solid {border_col}55; padding:4px 12px; border-radius:999px; font-size:0.78rem; font-weight:800; color:{border_col};">⭐ Top Performer</span>
-                    </div>
-                    """
-                return f"""
-                <div style="margin-top:{pad_top}px; background:{bg_grad}; border:2px solid {border_col}; border-radius:18px; padding:1.35rem 1rem; text-align:center; box-shadow:var(--shadow);">
-                    <div style="font-size:1.45rem; margin-bottom:8px;">{medal} <span style="font-size:0.85rem; font-weight:800; color:{border_col};">{title}</span></div>
-                    <img src="{html.escape(_ph)}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width:102px; height:102px; border-radius:50%; object-fit:cover; object-position:top; border:4px solid {border_col}; padding:2px; margin-bottom:10px; box-shadow:0 6px 14px -4px rgba(15,23,42,0.22);">
-                    <div style="font-size:1.12rem; font-weight:800; color:var(--ink); margin-bottom:8px;">{html.escape(_nm)}</div>
-                    {_stats_html}
-                </div>
-                """
+                    _stats_html = (
+                        '<div style="margin-top:4px;">'
+                        f'<span style="background:var(--surface); border:1px solid {border_col}55; padding:4px 12px; border-radius:999px; font-size:0.78rem; font-weight:800; color:{border_col};">⭐ Top Performer</span>'
+                        '</div>'
+                    )
+                return (
+                    f'<div style="margin-top:{pad_top}px; background:{bg_grad}; border:2px solid {border_col}; border-radius:18px; padding:1.35rem 1rem; text-align:center; box-shadow:var(--shadow);">'
+                    f'<div style="font-size:1.45rem; margin-bottom:8px;">{medal} <span style="font-size:0.85rem; font-weight:800; color:{border_col};">{title}</span></div>'
+                    f'<img src="{html.escape(_ph)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'{_fb}\'" style="width:102px; height:102px; border-radius:50%; object-fit:cover; object-position:top; border:4px solid {border_col}; padding:2px; margin-bottom:10px; box-shadow:0 6px 14px -4px rgba(15,23,42,0.22);">'
+                    f'<div style="font-size:1.12rem; font-weight:800; color:var(--ink); margin-bottom:8px;">{html.escape(_nm)}</div>'
+                    f'{_stats_html}'
+                    '</div>'
+                )
 
             with _pod_c1:
                 st.markdown(_podium_card(_p2, "🥈", "2ND PLACE", "#94a3b8", "var(--surface)", 22), unsafe_allow_html=True)
@@ -3305,7 +3306,7 @@ if "🧑‍🤝‍🧑 Team Profiles" in tabs_list:
             safe_photo = html.escape(str(photo_url))
             card_html = f"""
             <div class="profile-card">
-                <img src="{safe_photo}" class="profile-img" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
+                <img src="{safe_photo}" class="profile-img" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
                 <div class="profile-name">{safe_dn}</div>
                 <div class="profile-role">{r_badge}</div>
                 <div class="profile-detail"><span>🎓 Graduation</span> <b>{safe_grad}</b></div>
