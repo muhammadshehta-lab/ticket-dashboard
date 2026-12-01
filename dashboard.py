@@ -1858,17 +1858,26 @@ with tabs[0]:
         bar_data_json = _json.dumps({"labels": bar_labels, "values": bar_values, "counts": bar_counts, "colors": bar_colors, "trends": bar_trends})
         component_height = max(650, len(bar_labels) * 55 + 100)
 
+        _card_bg = "#111827" if _is_dark else "#ffffff"
+        _card_bd = "#1f2937" if _is_dark else "#e2e8f0"
+        _txt_pri = "#f8fafc" if _is_dark else "#1e293b"
+        _txt_sec = "#cbd5e1" if _is_dark else "#334155"
+        _txt_mut = "#94a3b8" if _is_dark else "#64748b"
+
         html_component = f"""
 <!DOCTYPE html><html><head><meta charset="utf-8"><script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-<style>* {{ box-sizing: border-box; margin: 0; padding: 0; }} body {{ background: transparent; font-family: inherit; }}
-#wrapper {{ display: flex; gap: 20px; width: 100%; height: {component_height}px; align-items: stretch; }}
-.chart-card {{ background: #ffffff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; display: flex; flex-direction: column; }}
-#sunburst-col {{ flex: 5.5; }} #bar-col {{ flex: 4.5; }}
-#sb-title {{ font-size: 1.25rem; font-weight: 800; color: #1e293b; margin-bottom: 6px; min-height: 40px; line-height: 1.3; }}
-#sb-title span {{ color: #2563eb; font-size: 1.05rem; }}
-#bar-title {{ font-size: 1.05rem; font-weight: 700; color: #1e293b; margin-bottom: 4px; }}
-#bar-hint {{ font-size: 0.85rem; color: #64748b; margin-bottom: 6px; }}
-#sunburst-div, #bar-div {{ flex: 1; min-height: 0; }}
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap');
+* {{ box-sizing: border-box; margin: 0; padding: 0; }}
+body {{ background: transparent; font-family: 'Inter', system-ui, sans-serif; overflow: hidden; padding: 2px; }}
+#wrapper {{ display: flex; gap: 18px; width: 100%; height: {component_height}px; align-items: stretch; }}
+.chart-card {{ background: {_card_bg}; border-radius: 16px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid {_card_bd}; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }}
+#sunburst-col {{ flex: 5.2; }} #bar-col {{ flex: 4.8; }}
+#sb-title {{ font-size: 1.15rem; font-weight: 800; color: {_txt_pri}; margin-bottom: 6px; min-height: 36px; line-height: 1.3; }}
+#sb-title span {{ color: #3b82f6; font-size: 0.98rem; }}
+#bar-title {{ font-size: 1.05rem; font-weight: 700; color: {_txt_pri}; margin-bottom: 4px; }}
+#bar-hint {{ font-size: 0.82rem; color: {_txt_mut}; margin-bottom: 6px; }}
+#sunburst-div, #bar-div {{ flex: 1; min-height: 0; width: 100%; }}
 </style></head><body>
 <div id="wrapper">
   <div id="sunburst-col" class="chart-card"><div id="sb-title">&#x23F1;&#xFE0F; Service Time Breakdown (AFR &amp; TAT)</div><div id="sunburst-div"></div></div>
@@ -1877,17 +1886,43 @@ with tabs[0]:
 <script>
 const SB_PAYLOADS = {sb_payloads_json}; const BAR_DATA = {bar_data_json};
 let selectedRt = "All Types"; let selectedBarIdx = null;
-const barTrace = {{ type: "bar", orientation: "h", x: BAR_DATA.values, y: BAR_DATA.labels, customdata: BAR_DATA.counts, text: BAR_DATA.values.map((v, i) => BAR_DATA.counts[i] + " (" + v.toFixed(1) + "%)"), textposition: "inside", insidetextanchor: "middle", textfont: {{ color: "#ffffff", size: 13, weight: "bold" }}, marker: {{ color: BAR_DATA.colors, opacity: BAR_DATA.colors.map(() => 1), line: {{ color: 'rgba(0,0,0,0.1)', width: 1 }} }}, hovertemplate: "<b>%{{y}}</b><br>Tickets: %{{customdata}}<br>Share: %{{x:.1f}}%<extra></extra>" }};
-const barLayout = {{ margin: {{ l: 8, r: 8, t: 10, b: 10 }}, bargap: 0.3, xaxis: {{ visible: false }}, yaxis: {{ autorange: "reversed", tickfont: {{ size: 12, color: "#334155", weight: "bold" }}, fixedrange: true, automargin: true }}, plot_bgcolor: "rgba(0,0,0,0)", paper_bgcolor: "rgba(0,0,0,0)", font: {{ color: "#1e293b" }}, autosize: true }};
+const maxBarVal = Math.max(...BAR_DATA.values, 10);
+const barTrace = {{
+  type: "bar", orientation: "h",
+  x: BAR_DATA.values, y: BAR_DATA.labels, customdata: BAR_DATA.counts,
+  text: BAR_DATA.values.map((v, i) => " " + BAR_DATA.counts[i] + " (" + v.toFixed(1) + "%)"),
+  textposition: "outside", cliponaxis: false,
+  textfont: {{ color: "{_txt_sec}", size: 12, family: "Inter, sans-serif" }},
+  marker: {{ color: BAR_DATA.colors, opacity: BAR_DATA.colors.map(() => 1), line: {{ color: 'rgba(0,0,0,0.08)', width: 1 }} }},
+  hovertemplate: "<b>%{{y}}</b><br>Tickets: %{{customdata}}<br>Share: %{{x:.1f}}%<extra></extra>"
+}};
+const barLayout = {{
+  margin: {{ l: 8, r: 95, t: 10, b: 10 }}, bargap: 0.32, barcornerradius: 6,
+  xaxis: {{ visible: false, range: [0, maxBarVal * 1.28] }},
+  yaxis: {{ autorange: "reversed", tickfont: {{ size: 12, color: "{_txt_sec}" }}, fixedrange: true, automargin: true }},
+  plot_bgcolor: "rgba(0,0,0,0)", paper_bgcolor: "rgba(0,0,0,0)",
+  font: {{ color: "{_txt_pri}", family: "Inter, sans-serif" }}, autosize: true
+}};
 Plotly.newPlot("bar-div", [barTrace], barLayout, {{ displayModeBar: false, responsive: true }});
+
 function buildTrace(rt) {{
   const d = SB_PAYLOADS[rt] || SB_PAYLOADS["All Types"];
   if (!d || d.labels.length === 0) return null;
-  return {{ type: "sunburst", ids: d.ids, labels: d.labels, parents: d.parents, values: d.values, branchvalues: "total", sort: false, marker: {{ colors: d.colors }}, texttemplate: d.labels.map((lbl, i) => d.parents[i] === "" ? "<b>%{{label}}</b>" : "%{{label}}<br>%{{percentParent:.0%}}"), textinfo: "none", insidetextorientation: "radial", hovertemplate: "<b>%{{label}}</b><br>Tickets: %{{value:,}}<br>Share: %{{percentParent:.1%}}<extra></extra>", leaf: {{ opacity: 0.93 }} }};
+  return {{
+    type: "sunburst", ids: d.ids, labels: d.labels, parents: d.parents, values: d.values,
+    branchvalues: "total", sort: false,
+    marker: {{ colors: d.colors, line: {{ color: "{_card_bg}", width: 2 }} }},
+    texttemplate: d.labels.map((lbl, i) => d.parents[i] === "" ? "<b>%{{label}}</b><br>%{{value:,}}" : "%{{label}}<br>%{{percentParent:.0%}}"),
+    insidetextorientation: "radial",
+    textfont: {{ size: 12, color: "#ffffff", family: "Inter, sans-serif" }},
+    hovertemplate: "<b>%{{label}}</b><br>Tickets: %{{value:,}}<br>Share: %{{percentParent:.1%}}<extra></extra>",
+    leaf: {{ opacity: 0.94 }}
+  }};
 }}
-const sbLayout = {{ margin: {{ t: 10, b: 10, l: 10, r: 10 }}, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: {{ color: "#1e293b" }}, autosize: true }};
+const sbLayout = {{ margin: {{ t: 10, b: 10, l: 10, r: 10 }}, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: {{ color: "{_txt_pri}", family: "Inter, sans-serif" }}, autosize: true }};
 const allFrames = Object.keys(SB_PAYLOADS).map(rt => ({{ name: rt, data: [buildTrace(rt)] }})).filter(f => f.data[0] !== null);
 Plotly.newPlot("sunburst-div", [buildTrace("All Types")], sbLayout, {{ displayModeBar: false, responsive: true }}).then(() => {{ Plotly.addFrames("sunburst-div", allFrames); }});
+
 document.getElementById("bar-div").on("plotly_click", function(data) {{
   const clicked = data.points[0].y; const clickedIdx = data.points[0].pointIndex;
   if (selectedRt === clicked) {{ selectedRt = "All Types"; selectedBarIdx = null; }} else {{ selectedRt = clicked; selectedBarIdx = clickedIdx; }}
