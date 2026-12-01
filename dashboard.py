@@ -3355,6 +3355,21 @@ if "✏️ Manual Overrides" in tabs_list:
 if "🧑‍🤝‍🧑 Team Profiles" in tabs_list:
     with tabs[tabs_list.index("🧑‍🤝‍🧑 Team Profiles")]:
         st.markdown("### 🧑‍🤝‍🧑 Approvals Team Profiles")
+        with st.expander("📷 تحديث صورتي الشخصية (Update My Profile Photo)", expanded=False):
+            _my_u = cur_user()
+            _fb_tp = "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+            _my_ph_cur = _my_u.get("photo", "") or _fb_tp
+            _mp1, _mp2 = st.columns([1, 3])
+            with _mp1:
+                st.markdown(f'<img src="{html.escape(_my_ph_cur)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'{_fb_tp}\'" style="width:86px; height:86px; border-radius:50%; object-fit:cover; object-position:top; border:3px solid #2563eb; margin-top:6px;">', unsafe_allow_html=True)
+            with _mp2:
+                _my_up_ph = st.file_uploader("اختر صورتك (JPG / PNG)", type=["jpg", "jpeg", "png", "webp"], key="self_up_ph_tp")
+                if _my_up_ph is not None:
+                    if st.button("💾 حفظ صورتي الشخصية", key="btn_self_ph_tp", use_container_width=True):
+                        _b64_self = encode_profile_photo_b64(_my_up_ph)
+                        if update_sheet_user_photo(me(), _b64_self):
+                            st.success("✅ تم تحديث صورتك بنجاح!"); time.sleep(1); st.cache_data.clear(); st.rerun()
+        st.write("")
         team_members = [u for uid, u in st.session_state.db_users.items() if u["role"] in ["expert", "admin", "supervisor"]]
         cols = st.columns(3)
         for i, member in enumerate(team_members):
