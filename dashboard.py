@@ -470,7 +470,7 @@ h4 {{ font-size: 1.02rem !important; font-weight: 700 !important; color: var(--i
 
 _plot_tpl = "plotly_dark" if _is_dark else "plotly_white"
 _plot_font = "#f8fafc" if _is_dark else "#1e293b"
-THEME = dict(template=_plot_tpl, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color=_plot_font, font_family="Inter, Cairo, sans-serif", margin=dict(l=10, r=10, t=55, b=10))
+THEME = dict(template=_plot_tpl, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color=_plot_font, font_family="Inter, Cairo, sans-serif")
 
 # ══════════════════════════════════════════════════════════════════════════════════
 #  GLOBALS & CONFIGURATIONS
@@ -2978,7 +2978,7 @@ if "⚖️ Period Comparison" in tabs_list:
                                   color_discrete_sequence=["#94a3b8", "#2563eb"])
                 fig_comp.update_traces(texttemplate='%{y}', textposition='outside')
                 fig_comp.update_layout(**THEME, 
-                                       font_color="#1e293b", margin=dict(l=10, r=10, t=30, b=10), height=450, 
+                                       margin=dict(l=10, r=10, t=30, b=10), height=450, 
                                        legend_title_text="الفترة الزمنية", xaxis_title="", yaxis_title="حجم الطلبات")
                 st.plotly_chart(fig_comp, use_container_width=True)
             else:
