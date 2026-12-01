@@ -251,8 +251,11 @@ html, body, .stApp, [class*="css"], button, input, select, textarea {{
     color: var(--ink) !important;
 }}
 .block-container {{
-    padding-top: 1.8rem !important;
-    max-width: 1540px !important;
+    padding-top: 1.1rem !important;
+    padding-left: 1.5rem !important;
+    padding-right: 1.5rem !important;
+    padding-bottom: 1.5rem !important;
+    max-width: 100% !important;
 }}
 [data-testid="stHeader"] {{ background: transparent !important; }}
 hr {{ border-color: var(--line) !important; margin: 1.5rem 0 !important; }}
@@ -301,28 +304,24 @@ h4 {{ font-size: 1.02rem !important; font-weight: 700 !important; color: var(--i
     display: inline-block;
 }}
 
-/* ── Dark Navy Executive Sidebar ── */
+/* ── Clean Adaptive Sidebar (Light & Dark) ── */
 [data-testid="stSidebar"] {{
-    background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%) !important;
-    border-right: 1px solid #334155 !important;
+    background: var(--surface) !important;
+    border-right: 1px solid var(--line) !important;
 }}
-[data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3,
-[data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] div {{
-    color: #f1f5f9 !important;
+[data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {{
+    color: var(--ink) !important;
+    font-size: 1.05rem !important;
+}}
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] span {{
+    color: var(--ink-2) !important;
 }}
 [data-testid="stSidebar"] label p {{
     font-size: 0.74rem !important; font-weight: 700 !important;
-    text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8 !important;
-}}
-[data-testid="stSidebar"] .stTextInput input,
-[data-testid="stSidebar"] .stDateInput input,
-[data-testid="stSidebar"] [data-baseweb="select"] > div {{
-    background: #1e293b !important;
-    border: 1px solid #334155 !important;
-    color: #f8fafc !important;
+    text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted) !important;
 }}
 [data-testid="stSidebar"] hr {{
-    border-color: #334155 !important;
+    border-color: var(--line) !important;
 }}
 
 /* ── Bento Grid Containers ── */
