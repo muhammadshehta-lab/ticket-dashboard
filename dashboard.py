@@ -196,67 +196,281 @@ def send_approval_email(to_email, name, uid, admin_name="Team Leader"):
     except Exception: return False
 
 # ══════════════════════════════════════════════════════════════════════════════════
-#  CSS  — PROFESSIONAL CORPORATE THEME
+#  CSS  — WORLD-CLASS EXECUTIVE SAAS DESIGN SYSTEM (LIGHT & DARK MODE)
 # ══════════════════════════════════════════════════════════════════════════════════
-st.markdown("""
+if "dark_mode" not in st.session_state:
+    st.session_state.dark_mode = False
+
+_is_dark = st.session_state.dark_mode
+
+_css_vars = """
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --ink: #f8fafc;
+    --ink-2: #cbd5e1;
+    --muted: #94a3b8;
+    --line: #1f2937;
+    --brand: #3b82f6;
+    --brand-hover: #2563eb;
+    --brand-soft: rgba(59, 130, 246, 0.15);
+    --shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.45);
+    --shadow-hover: 0 12px 28px -4px rgba(0, 0, 0, 0.6);
+    --table-head: #1e293b;
+    --table-hover: #1e293b;
+""" if _is_dark else """
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --brand: #2563eb;
+    --brand-hover: #1d4ed8;
+    --brand-soft: #eff6ff;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+    --shadow-hover: 0 12px 24px -8px rgba(15, 23, 42, 0.12), 0 4px 8px -2px rgba(15, 23, 42, 0.04);
+    --table-head: #f8fafc;
+    --table-hover: #f8fafc;
+"""
+
+st.markdown(f"""
 <style>
-.stApp { background: #f1f5f9 !important; color: #0f172a !important; }
-.stApp, p, span, label, input, select { font-size: 1.05rem !important; font-weight: 600 !important; }
-h1 { font-size: 2.5rem !important; font-weight: 900 !important; color: #0f172a !important; }
-h2 { font-size: 2.15rem !important; font-weight: 900 !important; color: #1e293b !important; margin-top: 1rem !important; }
-h3 { font-size: 1.65rem !important; font-weight: 800 !important; color: #1e293b !important; }
-h4 { font-size: 1.35rem !important; font-weight: 800 !important; color: #334155 !important; }
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
 
-[data-testid="stSidebar"] { background: #ffffff !important; border-right: 1px solid #e2e8f0 !important; }
-[data-testid="stSidebar"] * { color: #1e293b !important; font-weight: 700 !important; }
-[data-testid="stTabs"] [data-baseweb="tab"] { background: transparent; color: #64748b !important; font-weight: 700 !important; font-size: 1.15rem !important; padding-bottom: 8px !important; }
-[data-testid="stTabs"] [aria-selected="true"] { color: #2563eb !important; border-bottom: 3px solid #2563eb !important; }
+:root {{
+{_css_vars}
+}}
 
-.stTextInput input, .stNumberInput input, .stSelectbox select, .stDateInput input { background: #ffffff !important; border: 1px solid #cbd5e1 !important; color: #0f172a !important; border-radius: 8px !important; font-weight: 600 !important; font-size: 1.05rem !important; }
-.stTextInput input:focus { border-color: #2563eb !important; box-shadow: 0 0 0 3px rgba(37,99,235,0.1) !important; }
-.stButton > button { background: #2563eb !important; border: 1px solid #1d4ed8 !important; color: #ffffff !important; border-radius: 8px !important; font-weight: 700 !important; font-size: 1.1rem !important; padding: 0.5rem 1.5rem !important; box-shadow: 0 2px 4px rgba(37,99,235,0.2); }
-.stButton > button:hover { background: #1d4ed8 !important; border-color: #1e40af !important; transform: translateY(-1px); box-shadow: 0 4px 6px rgba(37,99,235,0.3); }
+html, body, .stApp, [class*="css"], button, input, select, textarea {{
+    font-family: 'Inter', 'Cairo', system-ui, -apple-system, sans-serif !important;
+}}
+.stApp {{
+    background: var(--bg) !important;
+    color: var(--ink) !important;
+}}
+.block-container {{
+    padding-top: 1.8rem !important;
+    max-width: 1540px !important;
+}}
+[data-testid="stHeader"] {{ background: transparent !important; }}
+hr {{ border-color: var(--line) !important; margin: 1.5rem 0 !important; }}
 
-.kpi-container { position: relative; border-radius: 12px; padding: 1.4rem 1.1rem; text-align: center; min-height: 124px; display: flex; flex-direction: column; justify-content: center; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03); border-width: 1px !important; border-style: solid !important; background: #ffffff; }
-.kpi-container:hover { transform: translateY(-2px); box-shadow: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.05); }
-.kpi-label { font-size: .8rem !important; letter-spacing: .05em; text-transform: uppercase; margin-bottom: .5rem; font-weight: 700 !important; color: #64748b !important; }
-.kpi-value { font-size: 1.9rem !important; font-weight: 800 !important; letter-spacing: -.02em; color: #0f172a !important; }
-.card-primary { border-color: #cbd5e1 !important; border-top: 4px solid #2563eb !important; }
-.card-neutral { border-color: #e2e8f0 !important; border-top: 4px solid #94a3b8 !important; }
-.card-success { background: #f0fdf4 !important; border-color: #bbf7d0 !important; border-top: 4px solid #16a34a !important; }
-.card-danger { background: #fef2f2 !important; border-color: #fecaca !important; border-top: 4px solid #dc2626 !important; }
-.card-small { min-height: 90px !important; padding: 0.8rem 0.5rem !important; border-radius: 10px !important; }
-.card-small .kpi-label { font-size: 0.72rem !important; margin-bottom: 0.2rem !important; }
-.card-small .kpi-value { font-size: 1.45rem !important; }
+h1 {{ font-size: 2rem !important; font-weight: 800 !important; color: var(--ink) !important; letter-spacing: -0.025em; }}
+h2 {{ font-size: 1.55rem !important; font-weight: 800 !important; color: var(--ink) !important; letter-spacing: -0.02em; }}
+h3 {{ font-size: 1.2rem !important; font-weight: 700 !important; color: var(--ink) !important; letter-spacing: -0.01em; }}
+h4 {{ font-size: 1.02rem !important; font-weight: 700 !important; color: var(--ink-2) !important; }}
+.stApp p, .stApp span, .stApp label {{ color: var(--ink-2); font-size: 0.94rem; }}
 
-.login-wrap { max-width:460px; margin:5rem auto 0; padding:2.8rem 2.5rem 1.5rem; background: #ffffff; border:1px solid #cbd5e1; border-radius:16px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05); }
-.login-title { font-size: 2rem !important; font-weight: 800 !important; text-align: center; margin-bottom: .4rem; color: #1e293b; }
-.login-sub { font-size: 1rem !important; text-align: center; color: #64748b; margin-bottom: 2rem; font-weight: 600 !important; }
+/* ── Executive Hero Header ── */
+.exec-header {{
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 1.25rem 1.6rem;
+    margin-bottom: 1.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    box-shadow: var(--shadow);
+}}
+.exec-title-wrap {{ display: flex; align-items: center; gap: 0.9rem; }}
+.exec-icon {{
+    width: 46px; height: 46px; border-radius: 12px;
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; color: #fff;
+    box-shadow: 0 6px 14px -4px rgba(37, 99, 235, 0.45);
+}}
+.exec-title {{ font-size: 1.35rem !important; font-weight: 800 !important; color: var(--ink) !important; line-height: 1.2; }}
+.exec-sub {{ font-size: 0.85rem !important; color: var(--muted) !important; font-weight: 500 !important; margin-top: 2px; }}
+.exec-pills {{ display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }}
+.status-pill {{
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px;
+    font-size: 0.78rem !important; font-weight: 700 !important;
+    background: var(--brand-soft); color: var(--brand) !important;
+    border: 1px solid rgba(37, 99, 235, 0.2);
+}}
+.live-dot {{
+    width: 8px; height: 8px; border-radius: 50%; background: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+    display: inline-block;
+}}
 
-.badge { display:inline-block; font-size:.72rem !important; border-radius:6px; padding:3px 11px; margin-left:6px; font-weight:800; letter-spacing:.05em; }
-.badge-admin  { background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; }
-.badge-expert { background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; }
-.badge-supervisor { background:#fefce8; border:1px solid #fef08a; color:#a16207; }
-.req-pending  { background:#fffbeb; border:1px solid #fde047; border-radius:8px; padding:.85rem 1.4rem; margin-bottom:.8rem; color:#92400e; font-size:.95rem; font-weight:600; }
-.section-card { background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:1.6rem 2rem; margin-bottom:1.4rem; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+/* ── Sidebar ── */
+[data-testid="stSidebar"] {{
+    background: var(--surface) !important;
+    border-right: 1px solid var(--line) !important;
+}}
+[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {{ color: var(--ink) !important; font-size: 1.05rem !important; }}
+[data-testid="stSidebar"] label p {{
+    font-size: 0.76rem !important; font-weight: 700 !important;
+    text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted) !important;
+}}
 
-.scorecard-container { width: 100%; overflow-x: auto; margin-top: 1rem; margin-bottom: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
-.scorecard-container table { width: 100%; border-collapse: collapse; background-color: #ffffff; font-family: inherit; table-layout: auto; }
-.scorecard-container th { background-color: #f8fafc !important; color: #334155 !important; font-weight: 800 !important; font-size: 0.9rem !important; text-align: center !important; padding: 10px 8px !important; border-bottom: 2px solid #cbd5e1; }
-.scorecard-container td { text-align: center !important; padding: 10px 8px !important; font-size: 0.95rem !important; border-bottom: 1px solid #f1f5f9; color: #1e293b; }
-.scorecard-container td:first-child { font-weight: 700 !important; text-align: left !important; padding-left: 12px !important; }
+/* ── Modern Pill Tabs ── */
+[data-testid="stTabs"] [role="tablist"] {{
+    gap: 6px;
+    background: var(--surface);
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    margin-bottom: 1.2rem;
+    overflow-x: auto;
+}}
+[data-testid="stTabs"] [data-baseweb="tab"] {{
+    background: transparent !important;
+    color: var(--muted) !important;
+    font-weight: 600 !important;
+    font-size: 0.88rem !important;
+    padding: 0.5rem 0.95rem !important;
+    border-radius: 8px !important;
+    border: none !important;
+    transition: all 0.15s ease;
+}}
+[data-testid="stTabs"] [data-baseweb="tab"]:hover {{
+    background: var(--surface-2) !important;
+    color: var(--ink) !important;
+}}
+[data-testid="stTabs"] [aria-selected="true"] {{
+    background: var(--brand) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+}}
+[data-testid="stTabs"] [aria-selected="true"] p {{ color: #ffffff !important; font-weight: 700 !important; }}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{ display: none !important; }}
 
-.profile-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 1.5rem; text-align: center; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-bottom: 1.5rem; transition: transform 0.2s; }
-.profile-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); border-color: #94a3b8; }
-.profile-img { width: 110px; height: 110px; border-radius: 50%; object-fit: cover; object-position: top; border: 3px solid #2563eb; margin: 0 auto 1rem; padding: 2px; }
-.profile-name { font-size: 1.3rem !important; font-weight: 800 !important; color: #0f172a; margin-bottom: 2px; }
-.profile-role { font-size: 0.8rem !important; color: #64748b; margin-bottom: 1.2rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 700 !important; }
-.profile-detail { font-size: 0.95rem !important; color: #334155; margin-bottom: 0.4rem; text-align: left; display:flex; justify-content: space-between; border-bottom: 1px dashed #f1f5f9; padding-bottom:4px; font-weight: 600 !important;}
-.profile-bio { font-size: 0.95rem !important; font-style: italic; color: #475569; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e2e8f0; font-weight: 500 !important;}
+/* ── Inputs & Buttons ── */
+.stTextInput input, .stNumberInput input, .stSelectbox select, .stDateInput input, [data-baseweb="select"] > div {{
+    background: var(--surface) !important;
+    border: 1px solid var(--line) !important;
+    color: var(--ink) !important;
+    border-radius: 10px !important;
+    font-weight: 500 !important;
+    font-size: 0.92rem !important;
+}}
+.stTextInput input:focus {{
+    border-color: var(--brand) !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+}}
+.stButton > button, [data-testid="stFormSubmitButton"] > button {{
+    background: linear-gradient(135deg, var(--brand), #4f46e5) !important;
+    border: none !important;
+    color: #ffffff !important;
+    border-radius: 10px !important;
+    font-weight: 600 !important;
+    font-size: 0.92rem !important;
+    padding: 0.55rem 1.25rem !important;
+    box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.35);
+    transition: all 0.18s ease !important;
+}}
+.stButton > button:hover, [data-testid="stFormSubmitButton"] > button:hover {{
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px -4px rgba(37, 99, 235, 0.45);
+}}
+
+/* ── World-Class KPI Cards ── */
+.kpi-container {{
+    position: relative;
+    border-radius: 14px;
+    padding: 1.15rem 1.2rem 1.45rem;
+    text-align: left;
+    min-height: 118px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin-bottom: 1rem;
+    background: var(--surface) !important;
+    border: 1px solid var(--line) !important;
+    box-shadow: var(--shadow);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    overflow: hidden;
+}}
+.kpi-container:hover {{
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-hover);
+    border-color: var(--brand) !important;
+}}
+.kpi-label {{
+    font-size: 0.72rem !important;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 0.45rem;
+    font-weight: 700 !important;
+    color: var(--muted) !important;
+}}
+.kpi-value {{
+    font-size: 1.65rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.025em;
+    color: var(--ink) !important;
+    font-variant-numeric: tabular-nums;
+    justify-content: flex-start !important;
+}}
+.card-primary {{ border-left: 4px solid #2563eb !important; }}
+.card-neutral {{ border-left: 4px solid #64748b !important; }}
+.card-success {{ border-left: 4px solid #10b981 !important; }}
+.card-danger  {{ border-left: 4px solid #ef4444 !important; }}
+
+/* ── Login & Sections ── */
+.login-wrap {{
+    max-width: 440px; margin: 4.5rem auto 0; padding: 2.5rem 2.2rem 1.5rem;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+    box-shadow: var(--shadow-hover);
+}}
+.login-title {{ font-size: 1.75rem !important; font-weight: 800 !important; text-align: center; margin-bottom: 0.35rem; color: var(--ink); }}
+.login-sub {{ font-size: 0.92rem !important; text-align: center; color: var(--muted); margin-bottom: 1.8rem; font-weight: 500 !important; }}
+
+.badge {{ display:inline-block; font-size:0.68rem !important; border-radius:999px; padding:3px 10px; margin-left:6px; font-weight:700; letter-spacing:0.05em; }}
+.badge-admin  {{ background:rgba(37,99,235,0.12); border:1px solid rgba(37,99,235,0.3); color:#3b82f6; }}
+.badge-expert {{ background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.3); color:#10b981; }}
+.badge-supervisor {{ background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3); color:#f59e0b; }}
+.req-pending  {{ background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.35); border-radius:10px; padding:0.85rem 1.2rem; margin-bottom:0.8rem; color:var(--ink); font-size:0.9rem; }}
+.section-card {{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:1.5rem 1.8rem; margin-bottom:1.2rem; box-shadow: var(--shadow); }}
+
+/* ── Modern Sticky Tables ── */
+.scorecard-container {{
+    width: 100%; overflow-x: auto; margin: 1rem 0 2rem;
+    border-radius: 14px; box-shadow: var(--shadow); border: 1px solid var(--line);
+    background: var(--surface);
+}}
+.scorecard-container table {{ width: 100%; border-collapse: collapse; background: var(--surface); table-layout: auto; }}
+.scorecard-container th {{
+    position: sticky; top: 0; z-index: 2;
+    background-color: var(--table-head) !important; color: var(--muted) !important;
+    font-weight: 700 !important; font-size: 0.75rem !important; text-transform: uppercase; letter-spacing: 0.05em;
+    text-align: center !important; padding: 12px 10px !important; border-bottom: 1px solid var(--line);
+}}
+.scorecard-container td {{
+    text-align: center !important; padding: 11px 10px !important; font-size: 0.88rem !important;
+    border-bottom: 1px solid var(--line); color: var(--ink-2); font-variant-numeric: tabular-nums;
+}}
+.scorecard-container tr:hover td {{ background-color: var(--table-hover); }}
+.scorecard-container td:first-child {{ font-weight: 700 !important; text-align: left !important; padding-left: 14px !important; color: var(--ink); }}
+
+/* ── Profile Cards ── */
+.profile-card {{
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    padding: 1.5rem; text-align: center; box-shadow: var(--shadow);
+    margin-bottom: 1.5rem; transition: transform 0.2s ease, box-shadow 0.2s ease;
+}}
+.profile-card:hover {{ transform: translateY(-4px); box-shadow: var(--shadow-hover); border-color: var(--brand); }}
+.profile-img {{ width: 104px; height: 104px; border-radius: 50%; object-fit: cover; object-position: top; border: 3px solid var(--brand); margin: 0 auto 1rem; padding: 2px; }}
+.profile-name {{ font-size: 1.15rem !important; font-weight: 800 !important; color: var(--ink); margin-bottom: 2px; }}
+.profile-role {{ font-size: 0.72rem !important; color: var(--muted); margin-bottom: 1.1rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700 !important; }}
+.profile-detail {{ font-size: 0.88rem !important; color: var(--ink-2); margin-bottom: 0.45rem; text-align: left; display:flex; justify-content: space-between; border-bottom: 1px dashed var(--line); padding-bottom:4px; }}
+.profile-bio {{ font-size: 0.88rem !important; font-style: italic; color: var(--muted); margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }}
 </style>
 """, unsafe_allow_html=True)
 
-THEME = dict(template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#1e293b", margin=dict(l=10, r=10, t=55, b=10))
+_plot_tpl = "plotly_dark" if _is_dark else "plotly_white"
+_plot_font = "#f8fafc" if _is_dark else "#1e293b"
+THEME = dict(template=_plot_tpl, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color=_plot_font, font_family="Inter, Cairo, sans-serif", margin=dict(l=10, r=10, t=55, b=10))
 
 # ══════════════════════════════════════════════════════════════════════════════════
 #  GLOBALS & CONFIGURATIONS
@@ -550,6 +764,152 @@ def load_archive_2025():
         pass
     return pd.DataFrame()
 
+# ══════════════════════════════════════════════════════════════════════════════════
+#  AUTO-SYNC: monthly attendance file  →  'Working Days' tab   (replaces the manual copy/paste)
+#  Call-center month = 11th → 10th. The file is named after the month in which the period ENDS,
+#  e.g. «حضور ديسمبر 2026» = 11-Nov-2026 → 10-Dec-2026.
+# ══════════════════════════════════════════════════════════════════════════════════
+import datetime as _dt
+
+_AR_MONTHS = {"يناير":1,"فبراير":2,"مارس":3,"ابريل":4,"مايو":5,"يونيو":6,"يوليو":7,"اغسطس":8,"سبتمبر":9,"اكتوبر":10,"نوفمبر":11,"ديسمبر":12}
+_EN_MONTHS = {m:i for i, m in enumerate(["january","february","march","april","may","june","july","august","september","october","november","december"], 1)}
+_DATE_HDR = re.compile(r"(\d{1,2})-([A-Za-z]+)-(\d{4})")
+
+def _att_today():
+    try:
+        from zoneinfo import ZoneInfo
+        return _dt.datetime.now(ZoneInfo("Africa/Cairo")).date()
+    except Exception:
+        return (_dt.datetime.utcnow() + _dt.timedelta(hours=2)).date()
+
+def _att_period_from_title(title):
+    t = re.sub(r"[أإآ]", "ا", str(title)).lower()
+    y = re.search(r"(20\d{2})", t)
+    if not y: return None
+    year, month = int(y.group(1)), None
+    for name, num in {**_AR_MONTHS, **_EN_MONTHS}.items():
+        if name in t: month = num; break
+    if not month: return None
+    end = _dt.date(year, month, 10)
+    start = _dt.date(year - 1, 12, 11) if month == 1 else _dt.date(year, month - 1, 11)
+    return start, end
+
+def _hdr_date(h):
+    m = _DATE_HDR.search(str(h))
+    if not m: return None
+    try: return _dt.datetime.strptime(f"{m.group(1)} {m.group(2)} {m.group(3)}", "%d %B %Y").date()
+    except ValueError: return None
+
+def _fmt_hdr(d): return f"{d:%A} {d.day}-{d:%B}-{d.year}"          # e.g. "Wednesday 2-December-2026"
+
+def _sync_working_days(client, today):
+    """Pure logic (testable). Works like a VLOOKUP: every row in 'Working Days' (our team) looks up its ID in the attendance file.
+    No rows are ever added. Returns (ok, message, changed_cells)."""
+    # 1) find the attendance file whose 11th→10th period contains today (else the latest past one)
+    files = []
+    for f in client.list_spreadsheet_files():
+        title = f.get("name") or f.get("title") or ""
+        if "حضور" not in title and "attendance" not in title.lower(): continue
+        p = _att_period_from_title(title)
+        if p: files.append({"title": title, "id": f["id"], "start": p[0], "end": p[1]})
+    files.sort(key=lambda x: x["end"])
+    if not files: return False, "No attendance file found — share the monthly file/folder with the service account (name like «حضور ديسمبر 2026»).", 0
+    inside = [f for f in files if f["start"] <= today <= f["end"]]
+    past = [f for f in files if f["end"] < today]
+    src = inside[-1] if inside else (past[-1] if past else files[0])
+
+    # 2) read the attendance tab
+    ss_a = client.open_by_key(src["id"])
+    ws_a = next((w for w in ss_a.worksheets() if w.title.strip() == "الحضور والانصراف"), ss_a.sheet1)
+    a = ws_a.get_all_values()
+    if len(a) < 2: return False, f"«{src['title']}» is empty.", 0
+    ah = [str(h).strip().lower() for h in a[0]]
+    if "id" not in ah: return False, f"«{src['title']}»: no ID column.", 0
+    a_id = ah.index("id"); a_name = ah.index("name") if "name" in ah else None; a_team = ah.index("team") if "team" in ah else None
+    a_dates = {i: d for i, h in enumerate(a[0]) if (d := _hdr_date(h))}
+    att = {}                                                            # ID -> {date: value}
+    for r in a[1:]:
+        g = lambda i: str(r[i]).strip() if (i is not None and i < len(r)) else ""
+        emp = g(a_id)
+        if emp: att[emp] = {"team": g(a_team), "name": g(a_name), "vals": {d: re.sub(r"\s+", " ", g(i)) for i, d in a_dates.items()}}
+    if not att or not a_dates: return False, f"«{src['title']}»: no employees/dates parsed.", 0
+
+    # 3) read 'Working Days' (the dashboard's roster tab)
+    ss_w = client.open("AlDawaa Tickets Data")
+    ws_w = ss_w.worksheet("Working Days")
+    w = ws_w.get_all_values()
+    if not w: return False, "'Working Days' tab is empty.", 0
+    wh = [str(h).strip() for h in w[0]]
+    wl = [h.lower() for h in wh]
+    if "id" not in wl: return False, "'Working Days': no ID column.", 0
+    w_id = wl.index("id")
+    w_cols = {d: i for i, h in enumerate(wh) if (d := _hdr_date(h))}   # date -> 0-based col
+    if not w_cols: return False, "'Working Days': no date columns.", 0
+
+    # 4) add missing date columns to the right (the header is one continuous daily timeline)
+    last_d, last_c = max(w_cols), w_cols[max(w_cols)]
+    period_end = max(a_dates.values())
+    new_hdr = {}
+    d = last_d
+    while d < period_end:
+        d += _dt.timedelta(days=1); last_c += 1; w_cols[d] = last_c; new_hdr[last_c] = _fmt_hdr(d)
+
+    # 5) rows: match by ID, append new employees at the bottom
+    rows_by_id = {}
+    for ri, r in enumerate(w[1:], start=2):
+        k = str(r[w_id]).strip() if w_id < len(r) else ""
+        if k and k not in rows_by_id: rows_by_id[k] = ri
+    missing = [k for k in rows_by_id if k not in att]                           # IDs in Working Days but not in the attendance file
+    att = {k: v for k, v in att.items() if k in rows_by_id}                     # VLOOKUP: Working Days rows drive the lookup
+    if not att: return False, f"None of the IDs in 'Working Days' were found in «{src['title']}».", 0
+    miss_txt = f" · not found in attendance file: {', '.join(missing[:6])}" if missing else ""
+    n_rows = len(w); new_rows = []
+
+    # 6) build the date block (never overwrite existing history with blanks)
+    dates = sorted(d for d in a_dates.values() if d in w_cols)
+    c0, c1 = min(w_cols[d] for d in dates), max(w_cols[d] for d in dates)
+    changed = 0; block = []
+    for ri in range(2, n_rows + 1):
+        old = w[ri - 1] if ri - 1 < len(w) else []
+        line = [str(old[c]).strip() if c < len(old) else "" for c in range(c0, c1 + 1)]
+        emp = next((e for e, rr in rows_by_id.items() if rr == ri), None)
+        if emp and emp in att:
+            for d in dates:
+                v = att[emp]["vals"].get(d, "")
+                c = w_cols[d] - c0
+                if v and line[c] != v: line[c] = v; changed += 1
+        block.append(line)
+    if not changed and not new_hdr and not new_rows:
+        return True, f"Working Days already up to date with «{src['title']}».{miss_txt}", 0
+
+    # 7) write (RAW keeps "11:00 AM" etc. as text, exactly like the pasted values)
+    from gspread.utils import rowcol_to_a1 as _a1
+    if c1 + 1 > ws_w.col_count: ws_w.add_cols(c1 + 1 - ws_w.col_count)
+    if n_rows > ws_w.row_count: ws_w.add_rows(n_rows - ws_w.row_count)
+    data = []
+    if new_hdr:
+        hc0, hc1 = min(new_hdr), max(new_hdr)
+        data.append({"range": f"{_a1(1, hc0 + 1)}:{_a1(1, hc1 + 1)}", "values": [[new_hdr[c] for c in range(hc0, hc1 + 1)]]})
+    for (ri, team, name, emp) in new_rows:
+        data.append({"range": f"A{ri}:C{ri}", "values": [[team, name, emp]]})
+    data.append({"range": f"{_a1(2, c0 + 1)}:{_a1(n_rows, c1 + 1)}", "values": block})
+    ws_w.batch_update(data, value_input_option="RAW")
+    return True, f"Synced «{src['title']}» → Working Days: {changed} cells updated, {len(new_hdr)} new date columns.{miss_txt}", changed
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def auto_sync_working_days():
+    """Runs at most once a day (and again when an admin presses 'Refresh Master Tables')."""
+    try:
+        scopes = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive"]
+        creds = Credentials.from_service_account_info(json.loads(st.secrets["gspread"]["credentials"]), scopes=scopes)
+        ok, msg, changed = _sync_working_days(gspread.authorize(creds), _att_today())
+        if changed: load_data_master.clear()
+        return {"ok": ok, "msg": msg, "changed": changed}
+    except Exception as e:
+        return {"ok": False, "msg": f"{type(e).__name__}: {e}", "changed": 0}
+
+_sync_status = auto_sync_working_days()
+
 df_raw, df_roster, df_out_req, df_quality, df_bonus_raw, df_achievements, fetched_users = load_data_master()
 
 # ==========================================
@@ -711,7 +1071,14 @@ with st.sidebar:
     st.markdown(f"👤 **{safe_curr_dn}** <span class='badge {badge_cls}'>{badge_txt}</span>", unsafe_allow_html=True)
     
     st.divider()
-    presentation_mode = st.checkbox("🖥️ Presentation Mode", value=False)
+    c_ui1, c_ui2 = st.columns(2)
+    with c_ui1:
+        presentation_mode = st.toggle("🖥️ Present", value=False)
+    with c_ui2:
+        new_dark = st.toggle("🌙 Dark", value=st.session_state.dark_mode)
+        if new_dark != st.session_state.dark_mode:
+            st.session_state.dark_mode = new_dark
+            st.rerun()
     if presentation_mode:
         st.markdown("""
             <style>
@@ -788,6 +1155,7 @@ with st.sidebar:
     if is_admin() and pending_count() > 0: st.warning(f"🔔 {pending_count()} pending requests")
     st.success("📡 Master Live-DB Synced")
     if is_admin() and st.button("🔄 Refresh Master Tables", use_container_width=True): st.cache_data.clear(); st.rerun()
+    if is_admin(): (st.caption if _sync_status["ok"] else st.warning)(f"📅 Working Days sync: {_sync_status['msg']}")
 
     sb1, sb2 = st.columns(2)
     with sb1:
@@ -1203,9 +1571,24 @@ def get_period_adjustments(d_start, d_end):
     return adjs
 
 
-caption_text = f"Search Period: {d_from} ({DAYS_AR.get(pd.to_datetime(d_from).day_name(), '')})" if d_from == d_to else f"Search Period: {d_from} to {d_to}"
-st.markdown("## 💊 In-Store Requests Matrix")
-st.caption(caption_text)
+caption_text = f"{d_from} ({DAYS_AR.get(pd.to_datetime(d_from).day_name(), '')})" if d_from == d_to else f"{d_from}  →  {d_to}"
+shift_badge = quick_shift if "quick_shift" in locals() else "All Day (24h)"
+st.markdown(f"""
+<div class="exec-header">
+    <div class="exec-title-wrap">
+        <div class="exec-icon">💊</div>
+        <div>
+            <div class="exec-title">In-Store Requests Command Center</div>
+            <div class="exec-sub">AlDawaa Approvals Operations · Real-Time Analytics</div>
+        </div>
+    </div>
+    <div class="exec-pills">
+        <span class="status-pill"><span class="live-dot"></span> Live Synced ({len(df):,} records)</span>
+        <span class="status-pill">📅 {caption_text}</span>
+        <span class="status-pill">⏰ {shift_badge}</span>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
 if st.checkbox("🔍 كشف الطلبات غير المعروفة (Unknown Type)"):
     st.dataframe(df_raw[df_raw["Request Type"] == "Unknown Type"])
@@ -1444,7 +1827,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
         fig_r.add_trace(go.Scatter(x=hrs["Hour Label"], y=hrs["Volume"], name="Volume", fill="tozeroy", line=dict(color="#3b82f6", width=2), customdata=hrs["Avg_Vol"], hovertemplate="Volume: %{y} (Avg: %{customdata:.1f}/day)<extra></extra>"), secondary_y=False)
         fig_r.add_trace(go.Scatter(x=hrs["Hour Label"], y=hrs["AR"], name="FRT (Avg Response)", mode="lines+markers", line=dict(color="#10b981", width=3, shape="spline"), hovertemplate="FRT: %{y:.1f} min<extra></extra>"), secondary_y=True)
         fig_r.add_trace(go.Scatter(x=hrs["Hour Label"], y=hrs["ST"], name="TAT (Avg Service)", mode="lines+markers", line=dict(color="#f59e0b", width=3, shape="spline"), hovertemplate="TAT: %{y:.1f} min<extra></extra>"), secondary_y=True)
-        fig_r.update_layout(template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#1e293b", margin=dict(l=10, r=10, t=55, b=10), height=550, hovermode="x unified", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+        fig_r.update_layout(**THEME, margin=dict(l=10, r=10, t=55, b=10), height=550, hovermode="x unified", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
         fig_r.update_yaxes(title_text="Volume (Tickets)", secondary_y=False); fig_r.update_yaxes(title_text="Time (min)", secondary_y=True)
         st.plotly_chart(fig_r, use_container_width=True)
 
@@ -1491,7 +1874,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
         fig_d = make_subplots(specs=[[{"secondary_y": True}]])
         fig_d.add_trace(go.Bar(x=daily_vol["Date Label"], y=daily_vol["Total_Tickets"], text=daily_vol["Total_Tickets"], textposition='auto', marker_color=daily_vol["Color"], name="Total Tickets", showlegend=False, hovertemplate="<b>%{x}</b><br>Tickets: %{y}<extra></extra>"), secondary_y=False)
         fig_d.add_trace(go.Scatter(x=daily_vol["Date Label"], y=daily_vol["Tickets per Agent"], name="Tickets per Agent (Workload)", mode="lines+markers+text", text=daily_vol["Tickets per Agent"], textposition="top center", line=dict(color="#475569", width=3, shape="spline"), marker=dict(size=8, color="#1e293b"), hovertemplate="<b>%{x}</b><br>Tickets/Agent: %{y}<br>Scheduled Agents: %{customdata}<extra></extra>", customdata=daily_vol["Active_Agents"]), secondary_y=True)
-        fig_d.update_layout(template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#1e293b", margin=dict(l=10, r=10, t=55, b=10), height=480, xaxis_title="", hovermode="x unified", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+        fig_d.update_layout(**THEME, margin=dict(l=10, r=10, t=55, b=10), height=480, xaxis_title="", hovermode="x unified", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
         fig_d.update_yaxes(title_text="Total Tickets Count", secondary_y=False); fig_d.update_yaxes(title_text="Workload Ratio (Tickets/Agent)", secondary_y=True)
         st.plotly_chart(fig_d, use_container_width=True)
 
@@ -1506,7 +1889,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
             hic_counts = df_hic_strict.groupby("HIC").agg(Volume=("Request ID", "count")).reset_index().sort_values(by="Volume", ascending=False) 
             fig_hic = px.bar(hic_counts, x="HIC", y="Volume", text="Volume", color_discrete_sequence=["#2563eb"], labels={"Volume": "Tickets Count", "HIC": "Insurance Provider"})
             fig_hic.update_traces(textposition="outside", hovertemplate="<b>%{x}</b><br>Tickets Resolved: %{y:,}<extra></extra>")
-            fig_hic.update_layout(template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#1e293b", margin=dict(l=10, r=10, t=55, b=10), height=500, xaxis_title="", yaxis_title="Total Handled Volume (Tickets)", xaxis_tickangle=-45, legend_title_text="Insurance Provider")
+            fig_hic.update_layout(**THEME, margin=dict(l=10, r=10, t=55, b=10), height=500, xaxis_title="", yaxis_title="Total Handled Volume (Tickets)", xaxis_tickangle=-45, legend_title_text="Insurance Provider")
             st.plotly_chart(fig_hic, use_container_width=True)
         else: st.info("No insurance (HIC) records available for this period.")
 
@@ -1536,10 +1919,49 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                 )
                 fig_rt_tat.update_traces(textposition="outside", hovertemplate="<b>%{x}</b><br>Avg TAT: %{y:.1f} hrs<br>Volume: %{customdata} Requests<extra></extra>", customdata=rt_tat_df["Volume"])
                 fig_rt_tat.update_layout(
-                    template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#1e293b", margin=dict(l=10, r=10, t=55, b=10), height=500, xaxis_title="", yaxis_title="Average Service Time (Hours)", xaxis_tickangle=-45, showlegend=False
+                    **THEME, margin=dict(l=10, r=10, t=55, b=10), height=500, xaxis_title="", yaxis_title="Average Service Time (Hours)", xaxis_tickangle=-45, showlegend=False
                 )
                 st.plotly_chart(fig_rt_tat, use_container_width=True)
             else: st.info("No TAT data available for the selected filters.")
+
+    st.divider()
+    with st.expander("🔎 Live Interactive Ticket Explorer (Search & Drill-Down)", expanded=False):
+        if not dfm.empty:
+            ex_c1, ex_c2, ex_c3 = st.columns([2, 1.5, 1.5])
+            with ex_c1:
+                q_search = st.text_input("Search by Request ID, Store ID, or HIC", placeholder="e.g. 12345 or Bupa...", key="live_q_search")
+            with ex_c2:
+                q_status = st.multiselect("Status", sorted(dfm["Status"].dropna().unique()), key="live_q_status")
+            with ex_c3:
+                q_agent = st.multiselect("Agent", sorted(dfm["Assigned By"].dropna().unique()), key="live_q_agent")
+            
+            df_exp = dfm.copy()
+            if q_search.strip():
+                s_term = q_search.strip().lower()
+                df_exp = df_exp[
+                    df_exp["Request ID"].astype(str).str.lower().str.contains(s_term, na=False) |
+                    df_exp["Store ID"].astype(str).str.lower().str.contains(s_term, na=False) |
+                    df_exp["HIC"].astype(str).str.lower().str.contains(s_term, na=False)
+                ]
+            if q_status:
+                df_exp = df_exp[df_exp["Status"].isin(q_status)]
+            if q_agent:
+                df_exp = df_exp[df_exp["Assigned By"].isin(q_agent)]
+                
+            st.caption(f"Showing {len(df_exp):,} matching tickets")
+            cols_show = [c for c in ["Request ID", "Request Date", "Store ID", "HIC", "Request Type", "Status", "Assigned By", "Response Take (min)", "Request Take (min)", "Is Reopen"] if c in df_exp.columns]
+            st.dataframe(
+                df_exp[cols_show].head(200),
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Response Take (min)": st.column_config.ProgressColumn("AFR (min)", format="%.1f min", min_value=0, max_value=60),
+                    "Request Take (min)": st.column_config.ProgressColumn("TAT (min)", format="%.1f min", min_value=0, max_value=120),
+                    "Is Reopen": st.column_config.CheckboxColumn("Reopened?"),
+                }
+            )
+        else:
+            st.info("No tickets match the current filters.")
 
     if is_admin():
         st.divider(); st.markdown("#### 📥 Export Operational Report")
@@ -1666,7 +2088,7 @@ if "🏪 Stores Analysis" in tabs_list:
                 top_vol = store_stats.sort_values(by="Volume", ascending=False).head(10)
                 fig_vol = px.bar(top_vol, x="Store ID", y="Volume", text="Volume", color_discrete_sequence=["#3b82f6"])
                 fig_vol.update_traces(textposition="outside", hovertemplate="Store: %{x}<br>Requests: %{y}<extra></extra>")
-                fig_vol.update_layout(template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", xaxis_type='category')
+                fig_vol.update_layout(**THEME, xaxis_type='category')
                 st.plotly_chart(fig_vol, use_container_width=True)
                 
             with sc2:
@@ -1675,7 +2097,7 @@ if "🏪 Stores Analysis" in tabs_list:
                 if not top_reopen.empty:
                     fig_ro = px.bar(top_reopen, x="Store ID", y="Reopens", text="Reopens", color_discrete_sequence=["#ef4444"])
                     fig_ro.update_traces(textposition="outside", hovertemplate="Store: %{x}<br>Reopened: %{y}<extra></extra>")
-                    fig_ro.update_layout(template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", xaxis_type='category')
+                    fig_ro.update_layout(**THEME, xaxis_type='category')
                     st.plotly_chart(fig_ro, use_container_width=True)
                 else:
                     st.success("لا توجد أي طلبات معادة (Reopens) في هذه الفترة!")
@@ -1722,7 +2144,7 @@ if "🔮 Workload Forecast" in tabs_list:
                     line=dict(color="#8b5cf6", width=4, shape="spline", dash="dot"), marker=dict(size=10, color="#6d28d9"),
                     name="توقع حجم العمل", hovertemplate="%{x}<br>Expected: %{y} Tickets<extra></extra>"
                 ))
-                fig_f.update_layout(template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#1e293b", margin=dict(l=10, r=10, t=10, b=10), height=350, yaxis_title="حجم التيكتات المتوقع")
+                fig_f.update_layout(**THEME, margin=dict(l=10, r=10, t=10, b=10), height=350, yaxis_title="حجم التيكتات المتوقع")
                 st.plotly_chart(fig_f, use_container_width=True)
             with c_f2:
                 st.markdown("#### 🎯 ملخص الأسبوع")
@@ -2555,7 +2977,7 @@ if "⚖️ Period Comparison" in tabs_list:
                 fig_comp = px.bar(comp_df, x="Request Type", y="Volume", color="Period", barmode="group", 
                                   color_discrete_sequence=["#94a3b8", "#2563eb"])
                 fig_comp.update_traces(texttemplate='%{y}', textposition='outside')
-                fig_comp.update_layout(template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", 
+                fig_comp.update_layout(**THEME, 
                                        font_color="#1e293b", margin=dict(l=10, r=10, t=30, b=10), height=450, 
                                        legend_title_text="الفترة الزمنية", xaxis_title="", yaxis_title="حجم الطلبات")
                 st.plotly_chart(fig_comp, use_container_width=True)
