@@ -1727,6 +1727,56 @@ with tabs[0]:
     r2c5.markdown(kpi_colored("Avg Requests / Day",  f"{curr_avg_per_day:.1f}", "card-neutral", chg_avg_per_day, neutral=True, icon="📈", spark=_sp_vol), unsafe_allow_html=True)
     st.write("")
 
+    # ── 1. AUTO DAILY BRIEF (EXECUTIVE SUMMARY) ──
+    if not dfm.empty:
+        _valid_afr = dfm["Response Take (min)"].dropna() if "Response Take (min)" in dfm.columns else pd.Series(dtype=float)
+        _sla_met_pct = ((_valid_afr <= global_sla_afr).mean() * 100.0) if not _valid_afr.empty else 0.0
+        _hr_counts = dfm.groupby("Hour").size()
+        _peak_h = int(_hr_counts.idxmax()) if not _hr_counts.empty else 0
+        _peak_h_cnt = int(_hr_counts.max()) if not _hr_counts.empty else 0
+        _peak_h_lbl = "12 AM" if _peak_h == 0 else ("12 PM" if _peak_h == 12 else (f"{_peak_h} AM" if _peak_h < 12 else f"{_peak_h - 12} PM"))
+        _top_hic_s = dfm["HIC"].value_counts()
+        _top_hic_name = str(_top_hic_s.index[0]) if not _top_hic_s.empty else "N/A"
+        _top_hic_pct = (_top_hic_s.iloc[0] / len(dfm) * 100.0) if not _top_hic_s.empty else 0.0
+        _top_rt_s = dfm["Request Type"].value_counts()
+        _top_rt_name = str(_top_rt_s.index[0]) if not _top_rt_s.empty else "N/A"
+        _top_rt_pct = (_top_rt_s.iloc[0] / len(dfm) * 100.0) if not _top_rt_s.empty else 0.0
+        _sla_color = "#10b981" if _sla_met_pct >= 85 else ("#f59e0b" if _sla_met_pct >= 70 else "#ef4444")
+
+        with st.container(border=True):
+            st.markdown(f"""
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+                <div style="font-size:1.05rem; font-weight:800; color:var(--ink);">📋 Executive Auto-Brief <span style="font-size:0.8rem; font-weight:600; color:var(--muted);">({caption_text})</span></div>
+                <span style="padding:4px 12px; border-radius:999px; font-size:0.78rem; font-weight:800; background:{_sla_color}18; color:{_sla_color}; border:1px solid {_sla_color}40;">SLA ≤ {int(global_sla_afr)}m Compliance: {_sla_met_pct:.1f}%</span>
+            </div>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:10px; font-size:0.9rem; color:var(--ink-2);">
+                <div style="background:var(--surface-2); padding:10px 14px; border-radius:10px; border-left:3px solid #2563eb;">
+                    <b>🔥 ساعة الذروة (Peak Hour):</b><br>{_peak_h_lbl} ({_peak_h_cnt:,} تيكت)
+                </div>
+                <div style="background:var(--surface-2); padding:10px 14px; border-radius:10px; border-left:3px solid #0ea5e9;">
+                    <b>🏥 أعلى شركة تأمين (Top HIC):</b><br>{html.escape(_top_hic_name)} ({_top_hic_pct:.1f}%)
+                </div>
+                <div style="background:var(--surface-2); padding:10px 14px; border-radius:10px; border-left:3px solid #8b5cf6;">
+                    <b>📌 أكثر نوع طلب (Top Type):</b><br>{html.escape(_top_rt_name)} ({_top_rt_pct:.1f}%)
+                </div>
+                <div style="background:var(--surface-2); padding:10px 14px; border-radius:10px; border-left:3px solid {_sla_color};">
+                    <b>⏱️ متوسط السرعة (AFR / TAT):</b><br>{fmt_m(curr_afr_val)} / {fmt_m(curr_tat_val)}
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+            _wa_brief = (
+                f"📊 *In-Store Requests Brief ({caption_text})*\n"
+                f"• Total Tickets: *{total:,}* (Avg: {curr_avg_per_day:.1f}/day)\n"
+                f"• Completed: *{ok:,}* ({ok_pct:.1f}%) | Issues: *{issue:,}* ({issue_pct:.1f}%)\n"
+                f"• Avg Response (AFR): *{fmt_m(curr_afr_val)}* | Avg Service (TAT): *{fmt_m(curr_tat_val)}*\n"
+                f"• SLA Compliance (≤{int(global_sla_afr)} min): *{_sla_met_pct:.1f}%*\n"
+                f"• Peak Hour: *{_peak_h_lbl}* ({_peak_h_cnt:,} tickets)\n"
+                f"• Top HIC: *{_top_hic_name}* ({_top_hic_pct:.1f}%) | Top Type: *{_top_rt_name}* ({_top_rt_pct:.1f}%)"
+            )
+            with st.expander("📲 نسخ الملخص جاهز للواتساب / الإيميل (Copy-Ready Brief)", expanded=False):
+                st.code(_wa_brief, language=None)
+
 
     st.write("")
     
@@ -1979,6 +2029,125 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                         )
                         st.plotly_chart(fig_rt_tat, use_container_width=True)
                     else: st.info("No TAT data available for the selected filters.")
+
+    # ── 2. SHIFT VS. SHIFT COMPARISON (3 CLINIC SHIFTS) ──
+    st.write("")
+    with st.container(border=True):
+        st.markdown("#### 🌓 Shift vs. Shift Performance Comparison (مقارنة الشيفتات الثلاثة)")
+        _df_sh = df_raw[(df_raw["Date Only"] >= d_from) & (df_raw["Date Only"] <= d_to)].copy()
+        if sel_hic and not _df_sh.empty: _df_sh = _df_sh[_df_sh["HIC"].isin(sel_hic)]
+        if sel_req_type and not _df_sh.empty: _df_sh = _df_sh[_df_sh["Request Type"].isin(sel_req_type)]
+        if esc and not nesc: _df_sh = _df_sh[_df_sh["Is Email"] == True]
+        elif nesc and not esc: _df_sh = _df_sh[_df_sh["Is Email"] == False]
+
+        if not _df_sh.empty:
+            def _map_clinic_shift(h):
+                if 7 <= h <= 14: return "☕ Morning (7AM-3PM)"
+                elif 15 <= h <= 22: return "🔥 Evening (3PM-11PM)"
+                else: return "🌙 Night (11PM-7AM)"
+
+            _shift_order = ["☕ Morning (7AM-3PM)", "🔥 Evening (3PM-11PM)", "🌙 Night (11PM-7AM)"]
+            _df_sh["Clinic_Shift"] = _df_sh["Hour"].apply(_map_clinic_shift)
+            _df_sh["_sla_ok"] = (_df_sh["Response Take (min)"] <= global_sla_afr).astype(float)
+
+            _sh_agg = _df_sh.groupby("Clinic_Shift").agg(
+                Volume=("Request ID", "count"),
+                Avg_AFR=("Response Take (min)", "mean"),
+                Avg_TAT=("Request Take (min)", "mean"),
+                SLA_Pct=("_sla_ok", lambda s: s.mean() * 100.0)
+            ).reindex(_shift_order).fillna(0).reset_index()
+            _sh_total = max(1, _sh_agg["Volume"].sum())
+            _sh_agg["Share (%)"] = (_sh_agg["Volume"] / _sh_total * 100.0).round(1)
+
+            sh_c1, sh_c2 = st.columns([1.25, 1])
+            with sh_c1:
+                fig_sh = make_subplots(specs=[[{"secondary_y": True}]])
+                fig_sh.add_trace(go.Bar(
+                    x=_sh_agg["Clinic_Shift"], y=_sh_agg["Volume"], name="Tickets Volume",
+                    text=_sh_agg.apply(lambda r: f"{int(r['Volume']):,} ({r['Share (%)']}%)", axis=1),
+                    textposition="outside", marker_color=["#3b82f6", "#ef4444", "#6366f1"],
+                    hovertemplate="<b>%{x}</b><br>Tickets: %{y:,}<extra></extra>"
+                ), secondary_y=False)
+                fig_sh.add_trace(go.Scatter(
+                    x=_sh_agg["Clinic_Shift"], y=_sh_agg["Avg_AFR"].round(1), name="Avg AFR (min)",
+                    mode="lines+markers+text", text=_sh_agg["Avg_AFR"].round(1).astype(str) + "m", textposition="top center",
+                    line=dict(color="#10b981", width=3), marker=dict(size=9),
+                    hovertemplate="Avg AFR: %{y:.1f} min<extra></extra>"
+                ), secondary_y=True)
+                fig_sh.add_trace(go.Scatter(
+                    x=_sh_agg["Clinic_Shift"], y=_sh_agg["Avg_TAT"].round(1), name="Avg TAT (min)",
+                    mode="lines+markers", line=dict(color="#f59e0b", width=3, dash="dot"), marker=dict(size=8),
+                    hovertemplate="Avg TAT: %{y:.1f} min<extra></extra>"
+                ), secondary_y=True)
+                fig_sh.update_layout(**THEME, margin=dict(l=10, r=10, t=35, b=10), height=340, hovermode="x unified", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+                fig_sh.update_yaxes(title_text="Tickets", secondary_y=False)
+                fig_sh.update_yaxes(title_text="Time (min)", secondary_y=True)
+                st.plotly_chart(fig_sh, use_container_width=True)
+
+            with sh_c2:
+                _sh_disp = pd.DataFrame({
+                    "Shift": _sh_agg["Clinic_Shift"],
+                    "Tickets": _sh_agg["Volume"].astype(int),
+                    "Share": _sh_agg["Share (%)"].apply(lambda x: f"{x:.1f}%"),
+                    "Avg AFR": _sh_agg["Avg_AFR"].apply(fmt_m),
+                    "Avg TAT": _sh_agg["Avg_TAT"].apply(fmt_m),
+                    f"SLA ≤{int(global_sla_afr)}m": _sh_agg["SLA_Pct"].round(1)
+                })
+                st.dataframe(
+                    _sh_disp,
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        f"SLA ≤{int(global_sla_afr)}m": st.column_config.ProgressColumn(f"SLA ≤{int(global_sla_afr)}m", format="%.1f%%", min_value=0, max_value=100)
+                    }
+                )
+                st.caption("💡 المقارنة تعرض الـ 3 شيفتات كاملة للفترة المختارة (بصرف النظر عن فلتر الساعات الجانبي) لسهولة المقارنة السريعة.")
+        else:
+            st.info("لا توجد بيانات متاحة لمقارنة الشيفتات في هذه الفترة.")
+
+    # ── 3. SLA BREACH RADAR ──
+    st.write("")
+    with st.container(border=True):
+        st.markdown(f"#### 🚨 SLA Breach Radar (تأخيرات الرد فوق {int(global_sla_afr)} دقيقة)")
+        if not dfm.empty and "Response Take (min)" in dfm.columns:
+            _df_breach = dfm[dfm["Response Take (min)"] > global_sla_afr].copy()
+            _breach_cnt = len(_df_breach)
+            _breach_pct = (_breach_cnt / len(dfm) * 100.0) if len(dfm) > 0 else 0.0
+
+            if _breach_cnt == 0:
+                st.success(f"🎉 ممتاز! صفر تأخيرات — جميع التيكتات في هذه الفترة تم الرد عليها خلال {int(global_sla_afr)} دقيقة أو أقل.")
+            else:
+                _df_breach = _df_breach.sort_values(by="Response Take (min)", ascending=False)
+                _worst_hr = int(_df_breach["Hour"].value_counts().index[0])
+                _worst_hr_lbl = "12 AM" if _worst_hr == 0 else ("12 PM" if _worst_hr == 12 else (f"{_worst_hr} AM" if _worst_hr < 12 else f"{_worst_hr - 12} PM"))
+                _worst_hic = str(_df_breach["HIC"].value_counts().index[0])
+                _max_delay = _df_breach["Response Take (min)"].max()
+
+                rb1, rb2, rb3, rb4 = st.columns(4)
+                rb1.metric("🚨 إجمالي التأخيرات", f"{_breach_cnt:,}", f"{_breach_pct:.1f}% من الإجمالي", delta_color="inverse")
+                rb2.metric("⏳ أطول زمن رد", fmt_m(_max_delay))
+                rb3.metric("⏰ أكثر ساعة تأخيراً", _worst_hr_lbl)
+                rb4.metric("🏥 أكثر شركة تأمين متأخرة", _worst_hic)
+
+                _br_cols = [c for c in ["Request ID", "Request Date", "Hour", "Store ID", "HIC", "Request Type", "Assigned By", "Response Take (min)", "Request Take (min)", "Status"] if c in _df_breach.columns]
+                st.dataframe(
+                    _df_breach[_br_cols].head(100),
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Response Take (min)": st.column_config.ProgressColumn("AFR Delay (min)", format="%.1f min", min_value=0, max_value=float(max(60, _max_delay))),
+                        "Request Take (min)": st.column_config.ProgressColumn("TAT (min)", format="%.1f min", min_value=0, max_value=120),
+                    }
+                )
+                st.download_button(
+                    f"📥 Download SLA Breaches ({_breach_cnt:,} tickets CSV)",
+                    _df_breach[_br_cols].to_csv(index=False).encode("utf-8-sig"),
+                    f"SLA_Breaches_{d_from}_to_{d_to}.csv",
+                    "text/csv",
+                    key="dl_sla_breaches"
+                )
+        else:
+            st.info("لا توجد بيانات زمن رد (AFR) للفحص في هذه الفترة.")
 
     st.divider()
     with st.expander("🔎 Live Interactive Ticket Explorer (Search & Drill-Down)", expanded=False):
