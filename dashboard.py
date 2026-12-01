@@ -301,15 +301,38 @@ h4 {{ font-size: 1.02rem !important; font-weight: 700 !important; color: var(--i
     display: inline-block;
 }}
 
-/* ── Sidebar ── */
+/* ── Dark Navy Executive Sidebar ── */
 [data-testid="stSidebar"] {{
-    background: var(--surface) !important;
-    border-right: 1px solid var(--line) !important;
+    background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%) !important;
+    border-right: 1px solid #334155 !important;
 }}
-[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {{ color: var(--ink) !important; font-size: 1.05rem !important; }}
+[data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] div {{
+    color: #f1f5f9 !important;
+}}
 [data-testid="stSidebar"] label p {{
-    font-size: 0.76rem !important; font-weight: 700 !important;
-    text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted) !important;
+    font-size: 0.74rem !important; font-weight: 700 !important;
+    text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8 !important;
+}}
+[data-testid="stSidebar"] .stTextInput input,
+[data-testid="stSidebar"] .stDateInput input,
+[data-testid="stSidebar"] [data-baseweb="select"] > div {{
+    background: #1e293b !important;
+    border: 1px solid #334155 !important;
+    color: #f8fafc !important;
+}}
+[data-testid="stSidebar"] hr {{
+    border-color: #334155 !important;
+}}
+
+/* ── Bento Grid Containers ── */
+[data-testid="stVerticalBlockBorderWrapper"] {{
+    background: var(--surface) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 16px !important;
+    padding: 1rem 1.2rem !important;
+    box-shadow: var(--shadow) !important;
+    margin-bottom: 1rem !important;
 }}
 
 /* ── Modern Pill Tabs ── */
@@ -470,7 +493,7 @@ h4 {{ font-size: 1.02rem !important; font-weight: 700 !important; color: var(--i
 
 _plot_tpl = "plotly_dark" if _is_dark else "plotly_white"
 _plot_font = "#f8fafc" if _is_dark else "#1e293b"
-THEME = dict(template=_plot_tpl, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color=_plot_font, font_family="Inter, Cairo, sans-serif")
+THEME = dict(template=_plot_tpl, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color=_plot_font, font_family="Inter, Cairo, sans-serif", barcornerradius=8)
 
 # ══════════════════════════════════════════════════════════════════════════════════
 #  GLOBALS & CONFIGURATIONS
@@ -566,20 +589,38 @@ def calc_change(curr, prev):
     if prev == 0: return np.nan if curr > 0 else 0.0
     return ((curr - prev) / prev) * 100.0
 
-def kpi_colored(label, value, cls, change=None, inverse=False, neutral=False):
+def _make_sparkline_svg(values, color="#3b82f6"):
+    if not values or len(values) < 2:
+        return ""
+    vals = [float(v) if pd.notna(v) else 0.0 for v in values]
+    mn, mx = min(vals), max(vals)
+    span = (mx - mn) if mx != mn else 1.0
+    w, h = 76, 22
+    pts = []
+    for i, v in enumerate(vals):
+        x = (i / (len(vals) - 1)) * w
+        y = h - ((v - mn) / span) * (h - 4) - 2
+        pts.append(f"{x:.1f},{y:.1f}")
+    poly = " ".join(pts)
+    return f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" style="position:absolute; bottom:9px; left:14px; opacity:0.85;"><polyline fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="{poly}"/></svg>'
+
+def kpi_colored(label, value, cls, change=None, inverse=False, neutral=False, icon="", spark=None):
     change_html = ""
+    spark_color = "#2563eb" if "primary" in cls else ("#10b981" if "success" in cls else ("#ef4444" if "danger" in cls else "#64748b"))
     if change is not None:
         if pd.isna(change):
-            change_html = f'<div style="position: absolute; bottom: 8px; right: 10px; font-size: 0.8rem; padding: 2px 8px; border-radius: 12px; font-weight: 700; color: #94a3b8; background-color: #f1f5f9;">N/A</div>'
+            change_html = f'<div style="position: absolute; bottom: 8px; right: 10px; font-size: 0.76rem; padding: 2px 8px; border-radius: 12px; font-weight: 700; color: #94a3b8; background-color: rgba(148,163,184,0.15);">N/A</div>'
         else:
             if neutral: color, arrow = "#64748b", ("▲" if change > 0 else ("▼" if change < 0 else "−"))
             else:
                 if change > 0: arrow, color = "▲", ("#dc2626" if inverse else "#16a34a")
                 elif change < 0: arrow, color = "▼", ("#16a34a" if inverse else "#dc2626")
                 else: arrow, color = "−", "#94a3b8"
-            bg_color = color + "15"
-            change_html = f'<div style="position: absolute; bottom: 8px; right: 10px; font-size: 0.8rem; padding: 2px 8px; border-radius: 12px; font-weight: 700; color: {color}; background-color: {bg_color};">{arrow} {abs(change):.1f}%</div>'
-    return (f'<div class="kpi-container {cls}"><div class="kpi-label">{label}</div><div class="kpi-value" style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px;">{value}</div>{change_html}</div>')
+            bg_color = color + "18"
+            change_html = f'<div style="position: absolute; bottom: 8px; right: 10px; font-size: 0.76rem; padding: 2px 8px; border-radius: 12px; font-weight: 700; color: {color}; background-color: {bg_color};">{arrow} {abs(change):.1f}%</div>'
+    icon_html = f'<div style="position:absolute; top:10px; right:12px; font-size:1.05rem; opacity:0.85;">{icon}</div>' if icon else ""
+    spark_html = _make_sparkline_svg(spark, spark_color) if spark else ""
+    return (f'<div class="kpi-container {cls}">{icon_html}<div class="kpi-label">{label}</div><div class="kpi-value" style="display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:6px; margin-bottom:10px;">{value}</div>{spark_html}{change_html}</div>')
 
 # ══════════════════════════════════════════════════════════════════════════════════
 #  DATA LOADER (LOAD ACTIVE LIVE USERS DIRECTLY FROM SHEET)
@@ -1658,21 +1699,32 @@ with tabs[0]:
     prev_reopen_pct = (prev_reopened_count / prev_total * 100) if prev_total > 0 else 0
     chg_reopen = reopen_pct - prev_reopen_pct
 
+    # Compute mini daily sparklines for KPI cards
+    if not dfm.empty and "Date Only" in dfm.columns:
+        _sp_grp = dfm.groupby("Date Only")
+        _sp_vol = _sp_grp["Request ID"].count().tolist()[-14:]
+        _sp_act = _sp_grp["Status Count"].sum().tolist()[-14:]
+        _sp_afr = _sp_grp["Response Take (min)"].mean().fillna(0).tolist()[-14:] if "Response Take (min)" in dfm.columns else None
+        _sp_tat = _sp_grp["Request Take (min)"].mean().fillna(0).tolist()[-14:] if "Request Take (min)" in dfm.columns else None
+        _sp_reopen = _sp_grp["Is Reopen"].sum().tolist()[-14:] if "Is Reopen" in dfm.columns else None
+    else:
+        _sp_vol = _sp_act = _sp_afr = _sp_tat = _sp_reopen = None
+
     r1c1, r1c2, r1c3, r1c4, r1c5, r1c6 = st.columns(6)
     r2c1, r2c2, r2c3, r2c4, r2c5 = st.columns(5)
     
-    r1c1.markdown(kpi_colored("Tickets Count",      f"{total:,}", "card-primary", chg_total, neutral=True),     unsafe_allow_html=True)
-    r1c2.markdown(kpi_colored("Total Actions",      f"{status_actions_sum:,}", "card-neutral", chg_actions, neutral=True),  unsafe_allow_html=True)
-    r1c3.markdown(kpi_colored("Closed Completed",   f"{ok:,} <span style='font-size:1.15rem; opacity:0.8;'>({ok_pct:.1f}%)</span>",    "card-success", chg_ok), unsafe_allow_html=True)
-    r1c4.markdown(kpi_colored("Closed with Issue", f"{issue:,} <span style='font-size:1.15rem; opacity:0.8;'>({issue_pct:.1f}%)</span>", "card-danger", chg_issue, inverse=True),     unsafe_allow_html=True)
-    r1c5.markdown(kpi_colored("Reopen Rate", f"{int(reopened_count):,} <span style='font-size:1.15rem; opacity:0.8;'>({reopen_pct:.1f}%)</span>", "card-danger", chg_reopen, inverse=True), unsafe_allow_html=True)
-    r1c6.markdown(kpi_colored("AFR (Avg Response)", fmt_m(curr_afr_val), "card-neutral", chg_afr, inverse=True),       unsafe_allow_html=True)
+    r1c1.markdown(kpi_colored("Tickets Count",      f"{total:,}", "card-primary", chg_total, neutral=True, icon="🎫", spark=_sp_vol),     unsafe_allow_html=True)
+    r1c2.markdown(kpi_colored("Total Actions",      f"{status_actions_sum:,}", "card-neutral", chg_actions, neutral=True, icon="⚡", spark=_sp_act),  unsafe_allow_html=True)
+    r1c3.markdown(kpi_colored("Closed Completed",   f"{ok:,} <span style='font-size:1.0rem; opacity:0.75;'>({ok_pct:.1f}%)</span>",    "card-success", chg_ok, icon="✅"), unsafe_allow_html=True)
+    r1c4.markdown(kpi_colored("Closed with Issue", f"{issue:,} <span style='font-size:1.0rem; opacity:0.75;'>({issue_pct:.1f}%)</span>", "card-danger", chg_issue, inverse=True, icon="⚠️"),     unsafe_allow_html=True)
+    r1c5.markdown(kpi_colored("Reopen Rate", f"{int(reopened_count):,} <span style='font-size:1.0rem; opacity:0.75;'>({reopen_pct:.1f}%)</span>", "card-danger", chg_reopen, inverse=True, icon="🔄", spark=_sp_reopen), unsafe_allow_html=True)
+    r1c6.markdown(kpi_colored("AFR (Avg Response)", fmt_m(curr_afr_val), "card-neutral", chg_afr, inverse=True, icon="⏱️", spark=_sp_afr),       unsafe_allow_html=True)
     
-    r2c1.markdown(kpi_colored("Avg Service (TAT)", fmt_m(curr_tat_val),        "card-neutral", chg_tat, inverse=True),       unsafe_allow_html=True)
-    r2c2.markdown(kpi_colored("Stores Served",      f"{stores_count:,}", "card-neutral", chg_stores, neutral=True),  unsafe_allow_html=True)
-    r2c3.markdown(kpi_colored("JHAH Requests", f"{global_jhah:,}", "card-neutral", neutral=True), unsafe_allow_html=True)
-    r2c4.markdown(kpi_colored("Support Requests", f"{global_support:,}", "card-neutral", neutral=True), unsafe_allow_html=True)
-    r2c5.markdown(kpi_colored("Avg Requests / Day",  f"{curr_avg_per_day:.1f}", "card-neutral", chg_avg_per_day, neutral=True), unsafe_allow_html=True)
+    r2c1.markdown(kpi_colored("Avg Service (TAT)", fmt_m(curr_tat_val),        "card-neutral", chg_tat, inverse=True, icon="🚀", spark=_sp_tat),       unsafe_allow_html=True)
+    r2c2.markdown(kpi_colored("Stores Served",      f"{stores_count:,}", "card-neutral", chg_stores, neutral=True, icon="🏪"),  unsafe_allow_html=True)
+    r2c3.markdown(kpi_colored("JHAH Requests", f"{global_jhah:,}", "card-neutral", neutral=True, icon="🏥"), unsafe_allow_html=True)
+    r2c4.markdown(kpi_colored("Support Requests", f"{global_support:,}", "card-neutral", neutral=True, icon="🛟"), unsafe_allow_html=True)
+    r2c5.markdown(kpi_colored("Avg Requests / Day",  f"{curr_avg_per_day:.1f}", "card-neutral", chg_avg_per_day, neutral=True, icon="📈", spark=_sp_vol), unsafe_allow_html=True)
     st.write("")
 
 
@@ -1878,51 +1930,55 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
         fig_d.update_yaxes(title_text="Total Tickets Count", secondary_y=False); fig_d.update_yaxes(title_text="Workload Ratio (Tickets/Agent)", secondary_y=True)
         st.plotly_chart(fig_d, use_container_width=True)
 
-        st.divider()
-        st.markdown("### 🏥 Health Insurance Companies (HIC) Distribution Analysis")
-        df_hic_strict = df_raw[(df_raw["Date Only"] >= d_from) & (df_raw["Date Only"] <= d_to)].copy()
-        if esc and not nesc: df_hic_strict = df_hic_strict[df_hic_strict["Is Email"] == True]
-        elif nesc and not esc: df_hic_strict = df_hic_strict[df_hic_strict["Is Email"] == False]
-        
-        hic_counts = pd.DataFrame()
-        if not df_hic_strict.empty:
-            hic_counts = df_hic_strict.groupby("HIC").agg(Volume=("Request ID", "count")).reset_index().sort_values(by="Volume", ascending=False) 
-            fig_hic = px.bar(hic_counts, x="HIC", y="Volume", text="Volume", color_discrete_sequence=["#2563eb"], labels={"Volume": "Tickets Count", "HIC": "Insurance Provider"})
-            fig_hic.update_traces(textposition="outside", hovertemplate="<b>%{x}</b><br>Tickets Resolved: %{y:,}<extra></extra>")
-            fig_hic.update_layout(**THEME, margin=dict(l=10, r=10, t=55, b=10), height=500, xaxis_title="", yaxis_title="Total Handled Volume (Tickets)", xaxis_tickangle=-45, legend_title_text="Insurance Provider")
-            st.plotly_chart(fig_hic, use_container_width=True)
-        else: st.info("No insurance (HIC) records available for this period.")
-
-        st.divider()
-        st.markdown("### 📊 Average Service Time (TAT) by Request Type")
-        if not dfm.empty and "Request Take (min)" in dfm.columns:
-            rt_tat_df = dfm.groupby("Request Type").agg(
-                Avg_TAT_min=("Request Take (min)", "mean"),
-                Volume=("Request ID", "count")
-            ).reset_index()
-            
-            rt_tat_df["Avg_TAT_hr"] = rt_tat_df["Avg_TAT_min"] / 60.0
-            rt_tat_df = rt_tat_df.sort_values(by="Avg_TAT_hr", ascending=False)
-            rt_tat_df = rt_tat_df[rt_tat_df["Volume"] > 0]
-            
-            if not rt_tat_df.empty:
-                color_palette = ["#1e40af", "#3b82f6", "#0ea5e9", "#0284c7", "#0d9488", "#14b8a6", "#475569", "#64748b", "#8b5cf6", "#a855f7"]
+        st.write("")
+        bento_c1, bento_c2 = st.columns(2)
+        with bento_c1:
+            with st.container(border=True):
+                st.markdown("#### 🏥 Health Insurance (HIC) Distribution")
+                df_hic_strict = df_raw[(df_raw["Date Only"] >= d_from) & (df_raw["Date Only"] <= d_to)].copy()
+                if esc and not nesc: df_hic_strict = df_hic_strict[df_hic_strict["Is Email"] == True]
+                elif nesc and not esc: df_hic_strict = df_hic_strict[df_hic_strict["Is Email"] == False]
                 
-                fig_rt_tat = px.bar(
-                    rt_tat_df, 
-                    x="Request Type", 
-                    y="Avg_TAT_hr", 
-                    text=rt_tat_df["Avg_TAT_hr"].round(1).astype(str) + " hrs",
-                    color="Request Type", 
-                    color_discrete_sequence=color_palette,
-                    labels={"Avg_TAT_hr": "Avg TAT (Hours)", "Request Type": "Request Category"}
-                )
-                fig_rt_tat.update_traces(textposition="outside", hovertemplate="<b>%{x}</b><br>Avg TAT: %{y:.1f} hrs<br>Volume: %{customdata} Requests<extra></extra>", customdata=rt_tat_df["Volume"])
-                fig_rt_tat.update_layout(
-                    **THEME, margin=dict(l=10, r=10, t=55, b=10), height=500, xaxis_title="", yaxis_title="Average Service Time (Hours)", xaxis_tickangle=-45, showlegend=False
-                )
-                st.plotly_chart(fig_rt_tat, use_container_width=True)
-            else: st.info("No TAT data available for the selected filters.")
+                hic_counts = pd.DataFrame()
+                if not df_hic_strict.empty:
+                    hic_counts = df_hic_strict.groupby("HIC").agg(Volume=("Request ID", "count")).reset_index().sort_values(by="Volume", ascending=False) 
+                    fig_hic = px.bar(hic_counts, x="HIC", y="Volume", text="Volume", color_discrete_sequence=["#2563eb"], labels={"Volume": "Tickets Count", "HIC": "Insurance Provider"})
+                    fig_hic.update_traces(textposition="outside", hovertemplate="<b>%{x}</b><br>Tickets Resolved: %{y:,}<extra></extra>")
+                    fig_hic.update_layout(**THEME, margin=dict(l=10, r=10, t=30, b=10), height=420, xaxis_title="", yaxis_title="Volume", xaxis_tickangle=-35, showlegend=False)
+                    st.plotly_chart(fig_hic, use_container_width=True)
+                else: st.info("No insurance (HIC) records available for this period.")
+
+        with bento_c2:
+            with st.container(border=True):
+                st.markdown("#### 📊 Average Service Time (TAT) by Type")
+                if not dfm.empty and "Request Take (min)" in dfm.columns:
+                    rt_tat_df = dfm.groupby("Request Type").agg(
+                        Avg_TAT_min=("Request Take (min)", "mean"),
+                        Volume=("Request ID", "count")
+                    ).reset_index()
+                    
+                    rt_tat_df["Avg_TAT_hr"] = rt_tat_df["Avg_TAT_min"] / 60.0
+                    rt_tat_df = rt_tat_df.sort_values(by="Avg_TAT_hr", ascending=False)
+                    rt_tat_df = rt_tat_df[rt_tat_df["Volume"] > 0]
+                    
+                    if not rt_tat_df.empty:
+                        color_palette = ["#1e40af", "#3b82f6", "#0ea5e9", "#0284c7", "#0d9488", "#14b8a6", "#475569", "#64748b", "#8b5cf6", "#a855f7"]
+                        
+                        fig_rt_tat = px.bar(
+                            rt_tat_df, 
+                            x="Request Type", 
+                            y="Avg_TAT_hr", 
+                            text=rt_tat_df["Avg_TAT_hr"].round(1).astype(str) + "h",
+                            color="Request Type", 
+                            color_discrete_sequence=color_palette,
+                            labels={"Avg_TAT_hr": "Avg TAT (Hours)", "Request Type": "Request Category"}
+                        )
+                        fig_rt_tat.update_traces(textposition="outside", hovertemplate="<b>%{x}</b><br>Avg TAT: %{y:.1f} hrs<br>Volume: %{customdata} Requests<extra></extra>", customdata=rt_tat_df["Volume"])
+                        fig_rt_tat.update_layout(
+                            **THEME, margin=dict(l=10, r=10, t=30, b=10), height=420, xaxis_title="", yaxis_title="Avg TAT (Hours)", xaxis_tickangle=-35, showlegend=False
+                        )
+                        st.plotly_chart(fig_rt_tat, use_container_width=True)
+                    else: st.info("No TAT data available for the selected filters.")
 
     st.divider()
     with st.expander("🔎 Live Interactive Ticket Explorer (Search & Drill-Down)", expanded=False):
