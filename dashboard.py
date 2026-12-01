@@ -29,7 +29,8 @@ st.set_page_config(
 # ══════════════════════════════════════════════════════════════════════════════════
 _DATA_FILE = pathlib.Path(__file__).parent / ".dashboard_data.json"
 
-def _load_store() -> dict:
+@st.cache_data(ttl=300, show_spinner=False)
+def _load_store_cached() -> dict:
     default_store = {"requests": [], "overrides": {}, "login_logs": []}
     try:
         scopes = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive"]
@@ -45,12 +46,16 @@ def _load_store() -> dict:
                     if "overrides" in loaded: default_store["overrides"] = loaded["overrides"]
                     if "login_logs" in loaded: default_store["login_logs"] = loaded["login_logs"]
             except gspread.exceptions.WorksheetNotFound:
-                # Create the sheet if it doesn't exist
                 sheet = client.open("AlDawaa Tickets Data")
                 ws = sheet.add_worksheet(title="System_State", rows="2", cols="2")
                 ws.update_acell('A1', json.dumps(default_store))
-    except Exception as e: print(f"Store load error: {e}")
+    except Exception as e:
+        print(f"Store load error: {e}")
     return default_store
+
+def _load_store() -> dict:
+    import copy
+    return copy.deepcopy(_load_store_cached())
 
 def _save_store():
     try:
@@ -60,6 +65,7 @@ def _save_store():
             client = gspread.authorize(creds)
             ws = client.open("AlDawaa Tickets Data").worksheet("System_State")
             ws.update_acell('A1', json.dumps(st.session_state.store))
+            _load_store_cached.clear()
     except Exception as e: print(f"Store save error: {e}")
 def _hash(pw: str) -> str: return hashlib.sha256(pw.encode()).hexdigest()
 
@@ -1005,7 +1011,7 @@ def generate_signed_token(uname: str, exp_timestamp: str) -> str:
     secret = st.secrets.get("auth", {}).get("secret", "SECRET_ALDAWAA_TOKEN_DEFAULT_CHANGE_ME")
     return hmac.new(secret.encode(), f"{uname}|{exp_timestamp}".encode(), "sha256").hexdigest()
 
-if "store" not in st.session_state: st.session_state.store = _load_store()
+st.session_state.store = _load_store()
 st.session_state.db_users = fetched_users
 
 if "authenticated" not in st.session_state:
