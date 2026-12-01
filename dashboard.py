@@ -1431,35 +1431,7 @@ def _get_expert_photo(agent_name):
             return u.get("photo")
     return default_av
 
-def _calc_zero_error_streaks(df_all_tickets, df_all_quality, upto_date):
-    streaks = {exp: 0 for exp in OFFICIAL_EXPERTS}
-    if df_all_tickets.empty or "Date Only" not in df_all_tickets.columns:
-        return streaks
-    df_sub = df_all_tickets[df_all_tickets["Date Only"] <= upto_date].copy()
-    if df_sub.empty:
-        return streaks
-    err_dates = {}
-    if not df_all_quality.empty and "Date" in df_all_quality.columns and "Expert Name" in df_all_quality.columns:
-        q_tmp = df_all_quality.copy()
-        q_tmp["_pdate"] = parse_sheet_dates(q_tmp["Date"]).dt.date
-        q_tmp["_nexp"] = q_tmp["Expert Name"].apply(normalize_expert_name).str.lower()
-        q_tmp = q_tmp[q_tmp["_pdate"] <= upto_date]
-        for exp_l, grp in q_tmp.groupby("_nexp"):
-            err_dates[exp_l] = set(grp["_pdate"].dropna().tolist())
-    df_sub["_nexp"] = df_sub["Assigned By"].astype(str).apply(normalize_expert_name).str.lower()
-    for exp in OFFICIAL_EXPERTS:
-        exp_l = exp.lower()
-        worked_days = sorted(df_sub[df_sub["_nexp"] == exp_l]["Date Only"].dropna().unique(), reverse=True)
-        e_set = err_dates.get(exp_l, set())
-        cnt = 0
-        for d_day in worked_days:
-            if d_day in e_set:
-                break
-            cnt += 1
-        streaks[exp] = cnt
-    return streaks
 
-expert_streaks = _calc_zero_error_streaks(df_raw, df_quality, d_to)
 
 # ══════════════════════════════════════════════════════════════════════════════════
 #  SETTINGS / ADMIN CONTROL SINK
@@ -1856,22 +1828,26 @@ with tabs[0]:
                 _mvp_tix = int(_mvp_row["Tickets"])
                 _mvp_afr = fmt_m(_mvp_row["AFR"])
                 _mvp_photo = _get_expert_photo(_mvp_name)
-                _mvp_streak = expert_streaks.get(_mvp_name, 0)
                 _mvp_q_badge = "✅ 100% Quality" if _mvp_row["Zero_Err"] == 1 else "⭐ Top Volume"
+                _show_mvp_nums = is_admin() or (_mvp_name == my_agent_name())
+                _mvp_badges_html = (
+                    f'<span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:var(--ink);">🎫 {_mvp_tix} تيكت</span>'
+                    f'<span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:#10b981;">⏱️ AFR {_mvp_afr}</span>'
+                    f'<span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:#2563eb;">{_mvp_q_badge}</span>'
+                ) if _show_mvp_nums else (
+                    f'<span style="background:var(--surface); border:1px solid var(--line); padding:6px 14px; border-radius:10px; font-size:0.86rem; font-weight:800; color:#d97706;">🏆 Star of the Day</span>'
+                )
                 st.markdown(f"""
                 <div style="background: linear-gradient(135deg, rgba(37,99,235,0.10) 0%, rgba(245,158,11,0.10) 100%); border: 1px solid rgba(245,158,11,0.35); border-radius: 16px; padding: 14px 20px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
                     <div style="display:flex; align-items:center; gap:14px;">
-                        <img src="{html.escape(_mvp_photo)}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width:58px; height:58px; border-radius:50%; object-fit:cover; object-position:top; border:3px solid #f59e0b; padding:2px;">
+                        <img src="{html.escape(_mvp_photo)}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width:62px; height:62px; border-radius:50%; object-fit:cover; object-position:top; border:3px solid #f59e0b; padding:2px;">
                         <div>
                             <div style="font-size:0.75rem; font-weight:800; color:#d97706; text-transform:uppercase; letter-spacing:0.06em;">🌟 MVP Spotlight · نجم آخر يوم عمل ({_latest_day})</div>
                             <div style="font-size:1.2rem; font-weight:800; color:var(--ink);">{html.escape(_mvp_name)}</div>
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:var(--ink);">🎫 {_mvp_tix} تيكت</span>
-                        <span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:#10b981;">⏱️ AFR {_mvp_afr}</span>
-                        <span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:#2563eb;">{_mvp_q_badge}</span>
-                        <span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:#ea580c;">🔥 {_mvp_streak}d Streak</span>
+                        {_mvp_badges_html}
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
@@ -2313,7 +2289,8 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                 rb3.metric("⏰ أكثر ساعة تأخيراً", _worst_hr_lbl)
                 rb4.metric("🏥 أكثر شركة تأمين متأخرة", _worst_hic)
 
-                _br_cols = [c for c in ["Request ID", "Request Date", "Hour", "Store ID", "HIC", "Request Type", "Assigned By", "Response Take (min)", "Request Take (min)", "Status"] if c in _df_breach.columns]
+                _br_base_cols = ["Request ID", "Request Date", "Hour", "Store ID", "HIC", "Request Type", "Assigned By", "Response Take (min)", "Request Take (min)", "Status"] if is_admin() else ["Request ID", "Request Date", "Hour", "Store ID", "HIC", "Request Type", "Response Take (min)", "Request Take (min)", "Status"]
+                _br_cols = [c for c in _br_base_cols if c in _df_breach.columns]
                 st.dataframe(
                     _df_breach[_br_cols].head(100),
                     use_container_width=True,
@@ -2342,7 +2319,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
             with ex_c2:
                 q_status = st.multiselect("Status", sorted(dfm["Status"].dropna().unique()), key="live_q_status")
             with ex_c3:
-                q_agent = st.multiselect("Agent", sorted(dfm["Assigned By"].dropna().unique()), key="live_q_agent")
+                q_agent = st.multiselect("Agent", sorted(dfm["Assigned By"].dropna().unique()), key="live_q_agent") if is_admin() else []
             
             df_exp = dfm.copy()
             if q_search.strip():
@@ -2358,7 +2335,8 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                 df_exp = df_exp[df_exp["Assigned By"].isin(q_agent)]
                 
             st.caption(f"Showing {len(df_exp):,} matching tickets")
-            cols_show = [c for c in ["Request ID", "Request Date", "Store ID", "HIC", "Request Type", "Status", "Assigned By", "Response Take (min)", "Request Take (min)", "Is Reopen"] if c in df_exp.columns]
+            _exp_base_cols = ["Request ID", "Request Date", "Store ID", "HIC", "Request Type", "Status", "Assigned By", "Response Take (min)", "Request Take (min)", "Is Reopen"] if is_admin() else ["Request ID", "Request Date", "Store ID", "HIC", "Request Type", "Status", "Response Take (min)", "Request Take (min)", "Is Reopen"]
+            cols_show = [c for c in _exp_base_cols if c in df_exp.columns]
             st.dataframe(
                 df_exp[cols_show].head(200),
                 use_container_width=True,
@@ -2718,9 +2696,9 @@ if "🔮 Workload Forecast" in tabs_list:
 if "👥 Team Performance & KPIs" in tabs_list:
     with tabs[tabs_list.index("👥 Team Performance & KPIs")]:
         st.markdown("### 👥 Team Performance and KPIs")
-        sel_agents_t2 = st.multiselect("Filter by Expert Name", sorted(df_raw["Assigned By"].dropna().unique()), key="t2_agents")
         aname = my_agent_name()
         is_exp = (st.session_state.role == "expert" and aname)
+        sel_agents_t2 = [] if is_exp else st.multiselect("Filter by Expert Name", sorted(df_raw["Assigned By"].dropna().unique()), key="t2_agents")
         
         target_agent_photo = aname if is_exp else (sel_agents_t2[0] if sel_agents_t2 and len(sel_agents_t2) == 1 else None)
         if target_agent_photo:
@@ -2849,7 +2827,6 @@ if "👥 Team Performance & KPIs" in tabs_list:
             return f"{count_inc + (600 * qual):,.0f} EGP"
             
         sc["Prospected Incentive"] = sc.apply(calc_incentive, axis=1)
-        sc["Streak"] = sc["Expert"].apply(lambda x: f"🔥 {expert_streaks.get(x, 0)}d" if expert_streaks.get(x, 0) > 0 else "0d")
 
         # ── SMART RANKING SYSTEM ──
         if not sc.empty:
@@ -2897,7 +2874,6 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 except Exception:
                     _my_ach_pct = 0.0
                 _bar_w = min(100.0, max(0.0, _my_ach_pct))
-                _my_streak = expert_streaks.get(target_agent_photo, 0)
                 _my_pb_afr = "N/A"
                 if not df_kpi.empty and "Date Only" in df_kpi.columns and "Response Take (min)" in df_kpi.columns:
                     _daily_afr_s = df_kpi.groupby("Date Only")["Response Take (min)"].mean().dropna()
@@ -2916,7 +2892,6 @@ if "👥 Team Performance & KPIs" in tabs_list:
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
                         <div style="font-size:1.0rem; font-weight:700; color:var(--ink);">{_goal_msg}</div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                            <span style="background:rgba(234,88,12,0.12); color:#ea580c; border:1px solid rgba(234,88,12,0.3); padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:800;">🔥 {_my_streak} يوم بدون أخطاء جودة</span>
                             <span style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:800;">⚡ Best Daily AFR: {_my_pb_afr}</span>
                         </div>
                     </div>
@@ -2943,7 +2918,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
             "Bonus Score": "-",
             "Off Days": round(pd.to_numeric(sc["Off Days"], errors='coerce').mean(), 1) if not sc.empty else 0, "Annual Leaves": round(pd.to_numeric(sc["Annual Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0, "Casual Leaves": round(pd.to_numeric(sc["Casual Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0, "Sick Leaves": round(pd.to_numeric(sc["Sick Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0,
             "% Achievement from Target": "100.0%", "AFR": fmt_m(df_sc["Response Take (min)"].mean() if "Response Take (min)" in df_sc.columns and not df_sc.empty else 0), "Service Time": fmt_m(df_sc["Request Take (min)"].mean() if "Request Take (min)" in df_sc.columns and not df_sc.empty else 0),
-            "Streak": "-", "Service Quality": f"{sc['Service Quality'].apply(lambda p: float(str(p).replace('%', '')) if pd.notnull(p) else 0.0).mean() if not sc.empty else 0:.1f}%", "Prospected Incentive": "3,100 EGP"
+            "Service Quality": f"{sc['Service Quality'].apply(lambda p: float(str(p).replace('%', '')) if pd.notnull(p) else 0.0).mean() if not sc.empty else 0:.1f}%", "Prospected Incentive": "3,100 EGP"
         }
         sc_final = pd.concat([pd.DataFrame([team_row]), sc], ignore_index=True)
         top_exps = sc.head(3)["Expert"].tolist() if not sc.empty else []
@@ -3083,7 +3058,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 
             return styles
 
-        display_df = display_df[["Expert", "Awards", "Streak", "Rank", "Working Days", "Tickets Count", "Emails Count", "Reopen Rate", "JHAH Requests", "Support Requests", "Cases/Day", "Bonus Score", "% Achievement from Target", "AFR", "Service Time", "Service Quality", "Prospected Incentive"]]
+        display_df = display_df[["Expert", "Awards", "Rank", "Working Days", "Tickets Count", "Emails Count", "Reopen Rate", "JHAH Requests", "Support Requests", "Cases/Day", "Bonus Score", "% Achievement from Target", "AFR", "Service Time", "Service Quality", "Prospected Incentive"]]
         
         try: 
             html_table = display_df.style.apply(style_performers, axis=1).set_properties(**{'text-align': 'center'}).set_properties(subset=['Expert'], **{'font-weight': '900', 'color': '#0f172a'}).hide(axis="index").to_html()
@@ -3093,27 +3068,36 @@ if "👥 Team Performance & KPIs" in tabs_list:
             except Exception: 
                 html_table = display_df.style.apply(style_performers, axis=1).set_properties(**{'text-align': 'center'}).set_properties(subset=['Expert'], **{'font-weight': '900', 'color': '#0f172a'}).to_html()
         
-        # ── TOP 3 PODIUM WITH PHOTOS ──
+        # ── TOP 3 PODIUM WITH PHOTOS (Visible to Everyone · Numbers Private for Experts) ──
         if len(sc) >= 3:
             st.markdown("### 🏆 Top 3 Performers Podium")
             _p1, _p2, _p3 = sc.iloc[0], sc.iloc[1], sc.iloc[2]
-            _pod_c1, _pod_c2, _pod_c3 = st.columns([1, 1.12, 1])
+            _pod_c1, _pod_c2, _pod_c3 = st.columns([1, 1.15, 1])
 
             def _podium_card(row, medal, title, border_col, bg_grad, pad_top):
                 _nm = str(row["Expert"])
                 _ph = _get_expert_photo(_nm)
-                _st_val = expert_streaks.get(_nm, 0)
-                return f"""
-                <div style="margin-top:{pad_top}px; background:{bg_grad}; border:2px solid {border_col}; border-radius:18px; padding:1.2rem 1rem; text-align:center; box-shadow:var(--shadow);">
-                    <div style="font-size:1.45rem; margin-bottom:6px;">{medal} <span style="font-size:0.85rem; font-weight:800; color:{border_col};">{title}</span></div>
-                    <img src="{html.escape(_ph)}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width:82px; height:82px; border-radius:50%; object-fit:cover; object-position:top; border:3px solid {border_col}; padding:2px; margin-bottom:8px;">
-                    <div style="font-size:1.05rem; font-weight:800; color:var(--ink); margin-bottom:6px;">{html.escape(_nm)}</div>
+                _can_see_nums = is_admin() or (is_exp and _nm == aname)
+                if _can_see_nums:
+                    _stats_html = f"""
                     <div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-                        <span style="background:var(--surface); border:1px solid var(--line); padding:3px 8px; border-radius:8px; font-size:0.78rem; font-weight:700; color:var(--ink);">🎯 {row['% Achievement from Target']}</span>
-                        <span style="background:var(--surface); border:1px solid var(--line); padding:3px 8px; border-radius:8px; font-size:0.78rem; font-weight:700; color:#10b981;">✅ {row['Service Quality']}</span>
-                        <span style="background:var(--surface); border:1px solid var(--line); padding:3px 8px; border-radius:8px; font-size:0.78rem; font-weight:700; color:#ea580c;">🔥 {_st_val}d</span>
+                        <span style="background:var(--surface); border:1px solid var(--line); padding:4px 9px; border-radius:8px; font-size:0.8rem; font-weight:700; color:var(--ink);">🎯 {row['% Achievement from Target']}</span>
+                        <span style="background:var(--surface); border:1px solid var(--line); padding:4px 9px; border-radius:8px; font-size:0.8rem; font-weight:700; color:#10b981;">✅ {row['Service Quality']}</span>
                     </div>
                     <div style="font-size:0.82rem; color:var(--muted); font-weight:700;">{row['Cases/Day']} Cases/Day · AFR {row['AFR']}</div>
+                    """
+                else:
+                    _stats_html = f"""
+                    <div style="margin-top:4px;">
+                        <span style="background:var(--surface); border:1px solid {border_col}55; padding:4px 12px; border-radius:999px; font-size:0.78rem; font-weight:800; color:{border_col};">⭐ Top Performer</span>
+                    </div>
+                    """
+                return f"""
+                <div style="margin-top:{pad_top}px; background:{bg_grad}; border:2px solid {border_col}; border-radius:18px; padding:1.35rem 1rem; text-align:center; box-shadow:var(--shadow);">
+                    <div style="font-size:1.45rem; margin-bottom:8px;">{medal} <span style="font-size:0.85rem; font-weight:800; color:{border_col};">{title}</span></div>
+                    <img src="{html.escape(_ph)}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width:102px; height:102px; border-radius:50%; object-fit:cover; object-position:top; border:4px solid {border_col}; padding:2px; margin-bottom:10px; box-shadow:0 6px 14px -4px rgba(15,23,42,0.22);">
+                    <div style="font-size:1.12rem; font-weight:800; color:var(--ink); margin-bottom:8px;">{html.escape(_nm)}</div>
+                    {_stats_html}
                 </div>
                 """
 
