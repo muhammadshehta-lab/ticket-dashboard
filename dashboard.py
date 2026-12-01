@@ -1190,13 +1190,17 @@ with st.sidebar:
     if sel_hour_range != (0, 23):
         st.caption(f"Filtering from {sel_hour_range[0]}:00 to {sel_hour_range[1]}:59")
 
-    st.divider()
-    st.markdown("### 🧪 AFR Impact Simulator")
-    exclude_afr_window = st.toggle("🚫 Exclude Off-Hours AFR (1AM–10AM)", value=False, help="يستبعد أوقات الرد فقط في الفترة المحددة من حساب الـ AFR والـ SLA مع الإبقاء على عدد التيكتات كما هو.")
-    if exclude_afr_window:
-        excl_afr_hours = st.slider("Excluded AFR Window", 0, 23, (1, 10), format="%d:00")
-        st.caption(f"⏱️ Excluding AFR from {excl_afr_hours[0]}:00 to {excl_afr_hours[1]}:00 (Ticket count unchanged)")
+    if is_admin():
+        st.divider()
+        st.markdown("### 🧪 AFR Impact Simulator")
+        exclude_afr_window = st.toggle("🚫 Exclude Off-Hours AFR (1AM–10AM)", value=False, help="يستبعد أوقات الرد فقط في الفترة المحددة من حساب الـ AFR والـ SLA مع الإبقاء على عدد التيكتات كما هو.")
+        if exclude_afr_window:
+            excl_afr_hours = st.slider("Excluded AFR Window", 0, 23, (1, 10), format="%d:00")
+            st.caption(f"⏱️ Excluding AFR from {excl_afr_hours[0]}:00 to {excl_afr_hours[1]}:00 (Ticket count unchanged)")
+        else:
+            excl_afr_hours = (1, 10)
     else:
+        exclude_afr_window = False
         excl_afr_hours = (1, 10)
 
 
@@ -1672,12 +1676,12 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-if st.checkbox("🔍 كشف الطلبات غير المعروفة (Unknown Type)"):
+if is_admin() and st.checkbox("🔍 كشف الطلبات غير المعروفة (Unknown Type)"):
     st.dataframe(df_raw[df_raw["Request Type"] == "Unknown Type"])
 
 tabs_list = ["📈 Operational Insights"]
 if is_admin(): tabs_list.extend(["🏪 Stores Analysis", "🔮 Workload Forecast", "👥 Team Performance & KPIs", "✏️ Manual Overrides", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison"])
-elif st.session_state.role == "expert": tabs_list.extend(["🏪 Stores Analysis", "🔮 Workload Forecast", "👥 Team Performance & KPIs", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison"])
+elif st.session_state.role == "expert": tabs_list.extend(["🏪 Stores Analysis", "👥 Team Performance & KPIs", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison"])
 
 tabs = st.tabs(tabs_list)
 
@@ -1899,8 +1903,9 @@ with tabs[0]:
                 f"• Peak Hour: *{_peak_h_lbl}* ({_peak_h_cnt:,} tickets)\n"
                 f"• Top HIC: *{_top_hic_name}* ({_top_hic_pct:.1f}%) | Top Type: *{_top_rt_name}* ({_top_rt_pct:.1f}%)"
             )
-            with st.expander("📲 نسخ الملخص جاهز للواتساب / الإيميل (Copy-Ready Brief)", expanded=False):
-                st.code(_wa_brief, language=None)
+            if is_admin():
+                with st.expander("📲 نسخ الملخص جاهز للواتساب / الإيميل (Copy-Ready Brief)", expanded=False):
+                    st.code(_wa_brief, language=None)
 
 
     st.write("")
@@ -2300,13 +2305,14 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                         "Request Take (min)": st.column_config.ProgressColumn("TAT (min)", format="%.1f min", min_value=0, max_value=120),
                     }
                 )
-                st.download_button(
-                    f"📥 Download SLA Breaches ({_breach_cnt:,} tickets CSV)",
-                    _df_breach[_br_cols].to_csv(index=False).encode("utf-8-sig"),
-                    f"SLA_Breaches_{d_from}_to_{d_to}.csv",
-                    "text/csv",
-                    key="dl_sla_breaches"
-                )
+                if is_admin():
+                    st.download_button(
+                        f"📥 Download SLA Breaches ({_breach_cnt:,} tickets CSV)",
+                        _df_breach[_br_cols].to_csv(index=False).encode("utf-8-sig"),
+                        f"SLA_Breaches_{d_from}_to_{d_to}.csv",
+                        "text/csv",
+                        key="dl_sla_breaches"
+                    )
         else:
             st.info("لا توجد بيانات زمن رد (AFR) للفحص في هذه الفترة.")
 
