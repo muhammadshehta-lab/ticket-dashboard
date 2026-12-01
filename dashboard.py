@@ -1190,6 +1190,15 @@ with st.sidebar:
     if sel_hour_range != (0, 23):
         st.caption(f"Filtering from {sel_hour_range[0]}:00 to {sel_hour_range[1]}:59")
 
+    st.divider()
+    st.markdown("### 🧪 AFR Impact Simulator")
+    exclude_afr_window = st.toggle("🚫 Exclude Off-Hours AFR (1AM–10AM)", value=False, help="يستبعد أوقات الرد فقط في الفترة المحددة من حساب الـ AFR والـ SLA مع الإبقاء على عدد التيكتات كما هو.")
+    if exclude_afr_window:
+        excl_afr_hours = st.slider("Excluded AFR Window", 0, 23, (1, 10), format="%d:00")
+        st.caption(f"⏱️ Excluding AFR from {excl_afr_hours[0]}:00 to {excl_afr_hours[1]}:00 (Ticket count unchanged)")
+    else:
+        excl_afr_hours = (1, 10)
+
 
     st.markdown("<br><br>", unsafe_allow_html=True); st.divider()
     if is_admin() and pending_count() > 0: st.warning(f"🔔 {pending_count()} pending requests")
@@ -1247,6 +1256,26 @@ if not df.empty:
         else: # Night shift wrap-around (e.g., 23 to 6)
             df = df[(df["Hour"] >= start_h) | (df["Hour"] <= end_h)]
             df_prev_all = df_prev_all[(df_prev_all["Hour"] >= start_h) | (df_prev_all["Hour"] <= end_h)]
+
+# Preserve raw AFR for Before/After comparison and apply off-hours AFR exclusion mask if toggled
+if not df.empty and "Response Take (min)" in df.columns:
+    df["_Raw Response Take (min)"] = df["Response Take (min)"].copy()
+if not df_prev_all.empty and "Response Take (min)" in df_prev_all.columns:
+    df_prev_all["_Raw Response Take (min)"] = df_prev_all["Response Take (min)"].copy()
+
+def _in_excl_window(hour_series, start_h, end_h):
+    if start_h < end_h:
+        return (hour_series >= start_h) & (hour_series < end_h)
+    elif start_h > end_h:
+        return (hour_series >= start_h) | (hour_series < end_h)
+    return pd.Series(False, index=hour_series.index)
+
+if "exclude_afr_window" in locals() and exclude_afr_window:
+    _es, _ee = excl_afr_hours
+    if not df.empty and "Response Take (min)" in df.columns:
+        df.loc[_in_excl_window(df["Hour"], _es, _ee), "Response Take (min)"] = np.nan
+    if not df_prev_all.empty and "Response Take (min)" in df_prev_all.columns:
+        df_prev_all.loc[_in_excl_window(df_prev_all["Hour"], _es, _ee), "Response Take (min)"] = np.nan
 
 def get_roster_stats(roster_df, start_date, end_date):
     counts = {exp: {"wd": 0, "off": 0, "ann": 0, "cas": 0, "sick": 0} for exp in OFFICIAL_EXPERTS}
@@ -1390,6 +1419,47 @@ if 'df_bonus_raw' in globals() and not df_bonus_raw.empty and "Date" in df_bonus
         
         expert_bonus_qty = df_b_filtered[~qual_mask].groupby('Norm_Expert')['Bonus Score'].sum().to_dict()
         expert_bonus_qual = df_b_filtered[qual_mask].groupby('Norm_Expert')['Bonus Score'].sum().to_dict()
+
+
+def _get_expert_photo(agent_name):
+    default_av = "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+    norm_target = normalize_expert_name(agent_name).lower()
+    for u in st.session_state.db_users.values():
+        u_an = normalize_expert_name(u.get("agent_name") or "").lower()
+        u_dn = normalize_expert_name(u.get("display_name") or "").lower()
+        if norm_target in (u_an, u_dn) and u.get("photo"):
+            return u.get("photo")
+    return default_av
+
+def _calc_zero_error_streaks(df_all_tickets, df_all_quality, upto_date):
+    streaks = {exp: 0 for exp in OFFICIAL_EXPERTS}
+    if df_all_tickets.empty or "Date Only" not in df_all_tickets.columns:
+        return streaks
+    df_sub = df_all_tickets[df_all_tickets["Date Only"] <= upto_date].copy()
+    if df_sub.empty:
+        return streaks
+    err_dates = {}
+    if not df_all_quality.empty and "Date" in df_all_quality.columns and "Expert Name" in df_all_quality.columns:
+        q_tmp = df_all_quality.copy()
+        q_tmp["_pdate"] = parse_sheet_dates(q_tmp["Date"]).dt.date
+        q_tmp["_nexp"] = q_tmp["Expert Name"].apply(normalize_expert_name).str.lower()
+        q_tmp = q_tmp[q_tmp["_pdate"] <= upto_date]
+        for exp_l, grp in q_tmp.groupby("_nexp"):
+            err_dates[exp_l] = set(grp["_pdate"].dropna().tolist())
+    df_sub["_nexp"] = df_sub["Assigned By"].astype(str).apply(normalize_expert_name).str.lower()
+    for exp in OFFICIAL_EXPERTS:
+        exp_l = exp.lower()
+        worked_days = sorted(df_sub[df_sub["_nexp"] == exp_l]["Date Only"].dropna().unique(), reverse=True)
+        e_set = err_dates.get(exp_l, set())
+        cnt = 0
+        for d_day in worked_days:
+            if d_day in e_set:
+                break
+            cnt += 1
+        streaks[exp] = cnt
+    return streaks
+
+expert_streaks = _calc_zero_error_streaks(df_raw, df_quality, d_to)
 
 # ══════════════════════════════════════════════════════════════════════════════════
 #  SETTINGS / ADMIN CONTROL SINK
@@ -1725,6 +1795,86 @@ with tabs[0]:
     r2c4.markdown(kpi_colored("Support Requests", f"{global_support:,}", "card-neutral", neutral=True, icon="🛟"), unsafe_allow_html=True)
     r2c5.markdown(kpi_colored("Avg Requests / Day",  f"{curr_avg_per_day:.1f}", "card-neutral", chg_avg_per_day, neutral=True, icon="📈", spark=_sp_vol), unsafe_allow_html=True)
     st.write("")
+
+    # ── 0A. OFF-HOURS AFR EXCLUSION IMPACT CARD (BEFORE VS. AFTER) ──
+    if "exclude_afr_window" in locals() and exclude_afr_window and not dfm.empty and "_Raw Response Take (min)" in dfm.columns:
+        _raw_s = dfm["_Raw Response Take (min)"].dropna()
+        _new_s = dfm["Response Take (min)"].dropna()
+        _raw_afr = _raw_s.mean() if not _raw_s.empty else 0.0
+        _new_afr = _new_s.mean() if not _new_s.empty else 0.0
+        _raw_sla = ((_raw_s <= global_sla_afr).mean() * 100.0) if not _raw_s.empty else 0.0
+        _new_sla = ((_new_s <= global_sla_afr).mean() * 100.0) if not _new_s.empty else 0.0
+        _excl_cnt = int(len(_raw_s) - len(_new_s))
+        _diff_min = _raw_afr - _new_afr
+        _diff_pct = ((_diff_min / _raw_afr) * 100.0) if _raw_afr > 0 else 0.0
+        _sla_gain = _new_sla - _raw_sla
+        _es_lbl = f"{excl_afr_hours[0]}:00"
+        _ee_lbl = f"{excl_afr_hours[1]}:00"
+        with st.container(border=True):
+            st.markdown(f"""
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <div style="font-size:1.05rem; font-weight:800; color:var(--ink);">🧪 Off-Hours AFR Impact Analysis <span style="font-size:0.82rem; font-weight:600; color:#2563eb;">(Excluded {_es_lbl} → {_ee_lbl} · {_excl_cnt:,} tickets masked)</span></div>
+                <span style="padding:4px 12px; border-radius:999px; font-size:0.78rem; font-weight:800; background:rgba(16,185,129,0.14); color:#10b981; border:1px solid rgba(16,185,129,0.35);">AFR Improved by {_diff_pct:+.1f}% ({_diff_min:+.1f} min)</span>
+            </div>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                <div style="background:var(--surface-2); padding:12px 14px; border-radius:12px; border-left:4px solid #64748b;">
+                    <div style="font-size:0.74rem; color:var(--muted); font-weight:700; text-transform:uppercase;">AFR Before (All Hours)</div>
+                    <div style="font-size:1.45rem; font-weight:800; color:var(--ink);">{fmt_m(_raw_afr)}</div>
+                </div>
+                <div style="background:var(--surface-2); padding:12px 14px; border-radius:12px; border-left:4px solid #10b981;">
+                    <div style="font-size:0.74rem; color:var(--muted); font-weight:700; text-transform:uppercase;">AFR After Exclusion</div>
+                    <div style="font-size:1.45rem; font-weight:800; color:#10b981;">{fmt_m(_new_afr)}</div>
+                </div>
+                <div style="background:var(--surface-2); padding:12px 14px; border-radius:12px; border-left:4px solid #64748b;">
+                    <div style="font-size:0.74rem; color:var(--muted); font-weight:700; text-transform:uppercase;">SLA ≤{int(global_sla_afr)}m Before</div>
+                    <div style="font-size:1.45rem; font-weight:800; color:var(--ink);">{_raw_sla:.1f}%</div>
+                </div>
+                <div style="background:var(--surface-2); padding:12px 14px; border-radius:12px; border-left:4px solid #2563eb;">
+                    <div style="font-size:0.74rem; color:var(--muted); font-weight:700; text-transform:uppercase;">SLA ≤{int(global_sla_afr)}m After</div>
+                    <div style="font-size:1.45rem; font-weight:800; color:#2563eb;">{_new_sla:.1f}% <span style="font-size:0.88rem; color:#10b981;">({_sla_gain:+.1f}%)</span></div>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+    # ── 0B. MVP SPOTLIGHT (بطل آخر يوم عمل) ──
+    if not dfm.empty and "Date Only" in dfm.columns:
+        _latest_day = dfm["Date Only"].dropna().max()
+        if pd.notna(_latest_day):
+            _df_mvp = dfm[(dfm["Date Only"] == _latest_day) & (dfm["Assigned By"].isin(OFFICIAL_EXPERTS))].copy()
+            if not _df_mvp.empty:
+                _mvp_grp = _df_mvp.groupby("Assigned By").agg(
+                    Tickets=("Request ID", "count"),
+                    AFR=("Response Take (min)", "mean")
+                ).reset_index()
+                _q_latest = set()
+                if not df_q_filtered.empty and "Parsed_Date" in df_q_filtered.columns:
+                    _q_latest = set(df_q_filtered[df_q_filtered["Parsed_Date"] == _latest_day]["Display_Expert"].dropna().tolist())
+                _mvp_grp["Zero_Err"] = _mvp_grp["Assigned By"].apply(lambda x: 0 if x in _q_latest else 1)
+                _mvp_grp["AFR_fill"] = _mvp_grp["AFR"].fillna(999)
+                _mvp_row = _mvp_grp.sort_values(by=["Zero_Err", "Tickets", "AFR_fill"], ascending=[False, False, True]).iloc[0]
+                _mvp_name = str(_mvp_row["Assigned By"])
+                _mvp_tix = int(_mvp_row["Tickets"])
+                _mvp_afr = fmt_m(_mvp_row["AFR"])
+                _mvp_photo = _get_expert_photo(_mvp_name)
+                _mvp_streak = expert_streaks.get(_mvp_name, 0)
+                _mvp_q_badge = "✅ 100% Quality" if _mvp_row["Zero_Err"] == 1 else "⭐ Top Volume"
+                st.markdown(f"""
+                <div style="background: linear-gradient(135deg, rgba(37,99,235,0.10) 0%, rgba(245,158,11,0.10) 100%); border: 1px solid rgba(245,158,11,0.35); border-radius: 16px; padding: 14px 20px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
+                    <div style="display:flex; align-items:center; gap:14px;">
+                        <img src="{html.escape(_mvp_photo)}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width:58px; height:58px; border-radius:50%; object-fit:cover; object-position:top; border:3px solid #f59e0b; padding:2px;">
+                        <div>
+                            <div style="font-size:0.75rem; font-weight:800; color:#d97706; text-transform:uppercase; letter-spacing:0.06em;">🌟 MVP Spotlight · نجم آخر يوم عمل ({_latest_day})</div>
+                            <div style="font-size:1.2rem; font-weight:800; color:var(--ink);">{html.escape(_mvp_name)}</div>
+                        </div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:var(--ink);">🎫 {_mvp_tix} تيكت</span>
+                        <span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:#10b981;">⏱️ AFR {_mvp_afr}</span>
+                        <span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:#2563eb;">{_mvp_q_badge}</span>
+                        <span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:#ea580c;">🔥 {_mvp_streak}d Streak</span>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
 
     # ── 1. AUTO DAILY BRIEF (EXECUTIVE SUMMARY) ──
     if not dfm.empty:
@@ -2699,6 +2849,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
             return f"{count_inc + (600 * qual):,.0f} EGP"
             
         sc["Prospected Incentive"] = sc.apply(calc_incentive, axis=1)
+        sc["Streak"] = sc["Expert"].apply(lambda x: f"🔥 {expert_streaks.get(x, 0)}d" if expert_streaks.get(x, 0) > 0 else "0d")
 
         # ── SMART RANKING SYSTEM ──
         if not sc.empty:
@@ -2729,7 +2880,56 @@ if "👥 Team Performance & KPIs" in tabs_list:
         k4.markdown(kpi_colored("Closed with Issue", f"{kpi_iss:,} <span style='font-size:1.15rem; opacity:0.8;'>({kpi_iss_pct:.1f}%)</span>", "card-danger", chg_kpi_iss, inverse=True), unsafe_allow_html=True)
         k5.markdown(kpi_colored("AFR (Avg First Response)", fmt_m(kpi_curr_afr_val), "card-neutral", chg_kpi_afr, inverse=True), unsafe_allow_html=True)
         k6.markdown(kpi_colored("Avg Service (TAT)", fmt_m(kpi_curr_tat_val), "card-neutral", chg_kpi_tat, inverse=True), unsafe_allow_html=True)
-        st.write(""); st.divider()
+        st.write("")
+
+        # ── PERSONAL GOAL TRACKER & ZERO-ERROR STREAK (Single Expert View) ──
+        if target_agent_photo and not sc.empty:
+            _my_sc = sc[sc["Expert"] == target_agent_photo]
+            if not _my_sc.empty:
+                _mr = _my_sc.iloc[0]
+                _my_wd = max(1, int(pd.to_numeric(_mr["Working Days"], errors="coerce") or 0))
+                _my_cases = int(pd.to_numeric(_mr["Tickets Count"], errors="coerce") or 0) + int(pd.to_numeric(_mr["JHAH Requests"], errors="coerce") or 0) + int(pd.to_numeric(_mr["Support Requests"], errors="coerce") or 0)
+                _eff_target = global_target if global_target > 0 else (mean_cases_val if mean_cases_val > 0 else 50.0)
+                _needed_total = int(np.ceil(_eff_target * _my_wd))
+                _rem_cases = max(0, _needed_total - _my_cases)
+                try:
+                    _my_ach_pct = float(str(_mr["% Achievement from Target"]).replace("%", ""))
+                except Exception:
+                    _my_ach_pct = 0.0
+                _bar_w = min(100.0, max(0.0, _my_ach_pct))
+                _my_streak = expert_streaks.get(target_agent_photo, 0)
+                _my_pb_afr = "N/A"
+                if not df_kpi.empty and "Date Only" in df_kpi.columns and "Response Take (min)" in df_kpi.columns:
+                    _daily_afr_s = df_kpi.groupby("Date Only")["Response Take (min)"].mean().dropna()
+                    if not _daily_afr_s.empty:
+                        _my_pb_afr = fmt_m(_daily_afr_s.min())
+
+                if _rem_cases > 0:
+                    _goal_msg = f"🎯 إنت محقق <b>{_my_ach_pct:.1f}%</b> من التارجت — فاضلك <b>{_rem_cases:,} تيكت</b> بس عشان تقفل الـ <b>100%</b> وتوصل لأعلى حافز!"
+                    _bar_grad = "linear-gradient(90deg, #2563eb, #0ea5e9)"
+                else:
+                    _goal_msg = f"🚀 عاش يا بطل! إنت محقق <b>{_my_ach_pct:.1f}%</b> وتخطيت تارجت الـ 100% بنجاح — كمل على نفس الأداء!"
+                    _bar_grad = "linear-gradient(90deg, #10b981, #22c55e)"
+
+                with st.container(border=True):
+                    st.markdown(f"""
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+                        <div style="font-size:1.0rem; font-weight:700; color:var(--ink);">{_goal_msg}</div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <span style="background:rgba(234,88,12,0.12); color:#ea580c; border:1px solid rgba(234,88,12,0.3); padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:800;">🔥 {_my_streak} يوم بدون أخطاء جودة</span>
+                            <span style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:800;">⚡ Best Daily AFR: {_my_pb_afr}</span>
+                        </div>
+                    </div>
+                    <div style="width:100%; height:14px; background:var(--surface-2); border-radius:999px; overflow:hidden; border:1px solid var(--line);">
+                        <div style="width:{_bar_w:.1f}%; height:100%; background:{_bar_grad}; border-radius:999px; transition:width 0.4s ease;"></div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:var(--muted); margin-top:5px; font-weight:600;">
+                        <span>Current: {_my_cases:,} cases ({_my_wd} working days)</span>
+                        <span>100% Target: {_needed_total:,} cases ({_eff_target:.1f}/day)</span>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+        st.divider()
 
         team_wd = round(pd.to_numeric(sc["Working Days"], errors='coerce').mean(), 1) if not sc.empty else 0
         team_row = {
@@ -2743,7 +2943,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
             "Bonus Score": "-",
             "Off Days": round(pd.to_numeric(sc["Off Days"], errors='coerce').mean(), 1) if not sc.empty else 0, "Annual Leaves": round(pd.to_numeric(sc["Annual Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0, "Casual Leaves": round(pd.to_numeric(sc["Casual Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0, "Sick Leaves": round(pd.to_numeric(sc["Sick Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0,
             "% Achievement from Target": "100.0%", "AFR": fmt_m(df_sc["Response Take (min)"].mean() if "Response Take (min)" in df_sc.columns and not df_sc.empty else 0), "Service Time": fmt_m(df_sc["Request Take (min)"].mean() if "Request Take (min)" in df_sc.columns and not df_sc.empty else 0),
-            "Service Quality": f"{sc['Service Quality'].apply(lambda p: float(str(p).replace('%', '')) if pd.notnull(p) else 0.0).mean() if not sc.empty else 0:.1f}%", "Prospected Incentive": "3,100 EGP"
+            "Streak": "-", "Service Quality": f"{sc['Service Quality'].apply(lambda p: float(str(p).replace('%', '')) if pd.notnull(p) else 0.0).mean() if not sc.empty else 0:.1f}%", "Prospected Incentive": "3,100 EGP"
         }
         sc_final = pd.concat([pd.DataFrame([team_row]), sc], ignore_index=True)
         top_exps = sc.head(3)["Expert"].tolist() if not sc.empty else []
@@ -2883,7 +3083,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 
             return styles
 
-        display_df = display_df[["Expert", "Awards", "Rank", "Working Days", "Tickets Count", "Emails Count", "Reopen Rate", "JHAH Requests", "Support Requests", "Cases/Day", "Bonus Score", "% Achievement from Target", "AFR", "Service Time", "Service Quality", "Prospected Incentive"]]
+        display_df = display_df[["Expert", "Awards", "Streak", "Rank", "Working Days", "Tickets Count", "Emails Count", "Reopen Rate", "JHAH Requests", "Support Requests", "Cases/Day", "Bonus Score", "% Achievement from Target", "AFR", "Service Time", "Service Quality", "Prospected Incentive"]]
         
         try: 
             html_table = display_df.style.apply(style_performers, axis=1).set_properties(**{'text-align': 'center'}).set_properties(subset=['Expert'], **{'font-weight': '900', 'color': '#0f172a'}).hide(axis="index").to_html()
@@ -2893,6 +3093,38 @@ if "👥 Team Performance & KPIs" in tabs_list:
             except Exception: 
                 html_table = display_df.style.apply(style_performers, axis=1).set_properties(**{'text-align': 'center'}).set_properties(subset=['Expert'], **{'font-weight': '900', 'color': '#0f172a'}).to_html()
         
+        # ── TOP 3 PODIUM WITH PHOTOS ──
+        if len(sc) >= 3:
+            st.markdown("### 🏆 Top 3 Performers Podium")
+            _p1, _p2, _p3 = sc.iloc[0], sc.iloc[1], sc.iloc[2]
+            _pod_c1, _pod_c2, _pod_c3 = st.columns([1, 1.12, 1])
+
+            def _podium_card(row, medal, title, border_col, bg_grad, pad_top):
+                _nm = str(row["Expert"])
+                _ph = _get_expert_photo(_nm)
+                _st_val = expert_streaks.get(_nm, 0)
+                return f"""
+                <div style="margin-top:{pad_top}px; background:{bg_grad}; border:2px solid {border_col}; border-radius:18px; padding:1.2rem 1rem; text-align:center; box-shadow:var(--shadow);">
+                    <div style="font-size:1.45rem; margin-bottom:6px;">{medal} <span style="font-size:0.85rem; font-weight:800; color:{border_col};">{title}</span></div>
+                    <img src="{html.escape(_ph)}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width:82px; height:82px; border-radius:50%; object-fit:cover; object-position:top; border:3px solid {border_col}; padding:2px; margin-bottom:8px;">
+                    <div style="font-size:1.05rem; font-weight:800; color:var(--ink); margin-bottom:6px;">{html.escape(_nm)}</div>
+                    <div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+                        <span style="background:var(--surface); border:1px solid var(--line); padding:3px 8px; border-radius:8px; font-size:0.78rem; font-weight:700; color:var(--ink);">🎯 {row['% Achievement from Target']}</span>
+                        <span style="background:var(--surface); border:1px solid var(--line); padding:3px 8px; border-radius:8px; font-size:0.78rem; font-weight:700; color:#10b981;">✅ {row['Service Quality']}</span>
+                        <span style="background:var(--surface); border:1px solid var(--line); padding:3px 8px; border-radius:8px; font-size:0.78rem; font-weight:700; color:#ea580c;">🔥 {_st_val}d</span>
+                    </div>
+                    <div style="font-size:0.82rem; color:var(--muted); font-weight:700;">{row['Cases/Day']} Cases/Day · AFR {row['AFR']}</div>
+                </div>
+                """
+
+            with _pod_c1:
+                st.markdown(_podium_card(_p2, "🥈", "2ND PLACE", "#94a3b8", "var(--surface)", 22), unsafe_allow_html=True)
+            with _pod_c2:
+                st.markdown(_podium_card(_p1, "🥇", "1ST PLACE · CHAMPION", "#f59e0b", "linear-gradient(180deg, rgba(245,158,11,0.12) 0%, var(--surface) 100%)", 0), unsafe_allow_html=True)
+            with _pod_c3:
+                st.markdown(_podium_card(_p3, "🥉", "3RD PLACE", "#d97706", "var(--surface)", 32), unsafe_allow_html=True)
+            st.write("")
+
         st.markdown("### 📊 Expert Performance Scorecard Dashboard")
         st.info("🏆 **دليل الأوسمة (Awards):** &nbsp; ⚡ **صاروخ الاستجابة** (أقل AFR) &nbsp;|&nbsp; 🏎️ **أسرع إغلاق** (أقل TAT) &nbsp;|&nbsp; 🎯 **بطل الجودة** (أعلى Service Quality) &nbsp;|&nbsp; 🛡️ **درع الحماية** (أقل نسبة إرجاع Reopen).")
         st.markdown(f'<div class="scorecard-container">{html_table}</div>', unsafe_allow_html=True)
