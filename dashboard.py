@@ -547,39 +547,79 @@ h4 {{ font-size: 1.02rem !important; font-weight: 700 !important; color: var(--i
 .req-pending  {{ background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.35); border-radius:10px; padding:0.85rem 1.2rem; margin-bottom:0.8rem; color:var(--ink); font-size:0.9rem; }}
 .section-card {{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:1.5rem 1.8rem; margin-bottom:1.2rem; box-shadow: var(--shadow); }}
 
-/* ── Modern Sticky Tables ── */
+/* ── Dynamic Responsive Tables & Typography ── */
+html, body, .stApp, [class*="css"], button, input, select, textarea {{
+    font-size: clamp(13px, 0.85vw, 15.5px);
+}}
+h1 {{ font-size: clamp(1.45rem, 2.2vw, 2.05rem) !important; }}
+h2 {{ font-size: clamp(1.2rem, 1.75vw, 1.6rem) !important; }}
+h3 {{ font-size: clamp(1.02rem, 1.3vw, 1.25rem) !important; }}
+h4 {{ font-size: clamp(0.92rem, 1.05vw, 1.05rem) !important; }}
+.stApp p, .stApp span, .stApp label {{ font-size: clamp(0.8rem, 0.92vw, 0.96rem); }}
+
 .scorecard-container {{
-    width: 100%; overflow-x: auto; margin: 1rem 0 2rem;
+    width: 100%; overflow-x: auto; margin: 0.85rem 0 1.6rem;
     border-radius: 14px; box-shadow: var(--shadow); border: 1px solid var(--line);
     background: var(--surface);
+    -webkit-overflow-scrolling: touch;
 }}
-.scorecard-container table {{ width: 100%; border-collapse: collapse; background: var(--surface); table-layout: auto; }}
+.scorecard-container table {{
+    width: 100%;
+    min-width: 780px;
+    border-collapse: collapse;
+    background: var(--surface);
+    table-layout: auto;
+}}
 .scorecard-container th {{
     position: sticky; top: 0; z-index: 2;
     background-color: var(--table-head) !important; color: var(--muted) !important;
-    font-weight: 700 !important; font-size: 0.75rem !important; text-transform: uppercase; letter-spacing: 0.05em;
-    text-align: center !important; padding: 12px 10px !important; border-bottom: 1px solid var(--line);
+    font-weight: 700 !important;
+    font-size: clamp(0.64rem, 0.72vw, 0.78rem) !important;
+    text-transform: uppercase; letter-spacing: 0.03em;
+    text-align: center !important;
+    padding: clamp(7px, 0.75vw, 12px) clamp(5px, 0.55vw, 10px) !important;
+    border-bottom: 1px solid var(--line);
+    white-space: normal;
+    line-height: 1.25;
 }}
 .scorecard-container td {{
-    text-align: center !important; padding: 11px 10px !important; font-size: 0.88rem !important;
-    border-bottom: 1px solid var(--line); color: var(--ink-2); font-variant-numeric: tabular-nums;
+    text-align: center !important;
+    padding: clamp(6px, 0.65vw, 11px) clamp(5px, 0.55vw, 10px) !important;
+    font-size: clamp(0.72rem, 0.84vw, 0.9rem) !important;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
 }}
 .scorecard-container tr:hover td {{ background-color: var(--table-hover); }}
-.scorecard-container td:first-child {{ font-weight: 700 !important; text-align: left !important; padding-left: 14px !important; color: var(--ink); }}
-
-/* ── Profile Cards ── */
-.profile-card {{
-    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
-    padding: 1.5rem; text-align: center; box-shadow: var(--shadow);
-    margin-bottom: 1.5rem; transition: transform 0.2s ease, box-shadow 0.2s ease;
+.scorecard-container td:first-child {{
+    font-weight: 700 !important;
+    text-align: left !important;
+    padding-left: clamp(8px, 0.9vw, 14px) !important;
+    color: var(--ink);
+    max-width: clamp(135px, 16vw, 240px);
+    word-break: break-word;
 }}
-.profile-card:hover {{ transform: translateY(-4px); box-shadow: var(--shadow-hover); border-color: var(--brand); }}
-.profile-img {{ width: 104px; height: 104px; border-radius: 50%; object-fit: cover; object-position: top; border: 3px solid var(--brand); margin: 0 auto 1rem; padding: 2px; }}
-.profile-name {{ font-size: 1.15rem !important; font-weight: 800 !important; color: var(--ink); margin-bottom: 2px; }}
-.profile-role {{ font-size: 0.72rem !important; color: var(--muted); margin-bottom: 1.1rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700 !important; }}
-.profile-detail {{ font-size: 0.88rem !important; color: var(--ink-2); margin-bottom: 0.45rem; text-align: left; display:flex; justify-content: space-between; border-bottom: 1px dashed var(--line); padding-bottom:4px; }}
-.profile-bio {{ font-size: 0.88rem !important; font-style: italic; color: var(--muted); margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }}
-</style>
+
+@media (max-width: 1200px) {{
+    .block-container {{
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+    }}
+    .scorecard-container table {{
+        min-width: 680px;
+    }}
+}}
+
+@media (max-width: 768px) {{
+    .exec-header {{
+        padding: 0.9rem 1rem !important;
+    }}
+    .scorecard-container table {{
+        min-width: 600px;
+    }}
+}}
+
 """, unsafe_allow_html=True)
 
 _plot_tpl = "plotly_dark" if _is_dark else "plotly_white"
