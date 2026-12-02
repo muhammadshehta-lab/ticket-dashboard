@@ -105,11 +105,11 @@ def update_sheet_profile(uname: str, profile_data: dict):
             cell = ws.find(str(uname), in_column=1)
             if cell:
                 row = cell.row
-                ws.update_cell(row, 7, str(profile_data.get('photo', '')))
-                ws.update_cell(row, 8, str(profile_data.get('grad_year', '')))
-                ws.update_cell(row, 9, str(profile_data.get('join_cc', '')))
-                ws.update_cell(row, 10, str(profile_data.get('join_team', '')))
-                ws.update_cell(row, 11, str(profile_data.get('bio', '')))
+                ws.update_cell(row, 6, str(profile_data.get('photo', '')))
+                ws.update_cell(row, 7, str(profile_data.get('grad_year', '')))
+                ws.update_cell(row, 8, str(profile_data.get('join_cc', '')))
+                ws.update_cell(row, 9, str(profile_data.get('join_team', '')))
+                ws.update_cell(row, 10, str(profile_data.get('bio', '')))
                 ws.update_cell(row, 12, str(profile_data.get('personal_email', '')))
     except Exception: pass
 
@@ -175,7 +175,7 @@ def update_sheet_user_photo(uname: str, photo_str: str) -> bool:
             ws = client.open("AlDawaa Tickets Data").worksheet("Users")
             cell = ws.find(str(uname), in_column=1)
             if cell:
-                ws.update_cell(cell.row, 7, str(photo_str))
+                ws.update_cell(cell.row, 6, str(photo_str))
                 return True
     except Exception as e:
         st.error(f"Error saving photo: {e}")
@@ -211,6 +211,26 @@ def send_performance_email(to_email, agent_name, html_content, date_range_str, a
             return True
         return False
     except Exception: return False
+
+def send_custom_html_email(to_email, subject_txt, html_body_txt, plain_body_txt="Please view this email in an HTML-compatible client.", admin_name="Team Leader"):
+    try:
+        if "smtp" in st.secrets and "email" in st.secrets["smtp"] and "password" in st.secrets["smtp"]:
+            sender_email = st.secrets["smtp"]["email"]
+            sender_password = st.secrets["smtp"]["password"]
+            msg = EmailMessage()
+            msg['Subject'] = subject_txt
+            msg['From'] = f"{admin_name} <{sender_email}>"
+            msg['To'] = to_email
+            msg.set_content(plain_body_txt)
+            msg.add_alternative(html_body_txt, subtype='html')
+            with smtplib.SMTP('smtp.gmail.com', 587) as server:
+                server.starttls()
+                server.login(sender_email, sender_password)
+                server.send_message(msg)
+            return True
+        return False
+    except Exception:
+        return False
 
 def send_approval_email(to_email, name, uid, admin_name="Team Leader"):
     try:
@@ -727,17 +747,20 @@ def load_data_master():
                         else:
                             final_hash = hashlib.sha256(raw_pwd.encode()).hexdigest()
                         
+                        _f_val = str(row.iloc[5]).strip() if len(row) > 5 and pd.notna(row.iloc[5]) else ""
+                        _g_val = str(row.iloc[6]).strip() if len(row) > 6 and pd.notna(row.iloc[6]) else ""
+                        _raw_photo = _f_val if (_f_val and _f_val.lower() not in ["nan", "none"]) else (_g_val if (_g_val.startswith("data:image") or "drive.google.com" in _g_val or "http" in _g_val) else "")
                         fetched_users[u_key] = {
                             "password_hash": final_hash,
                             "role": str(row.iloc[2]).strip().lower(),
                             "display_name": str(row.iloc[3]).strip(),
                             "agent_name": str(row.iloc[4]).strip() if str(row.iloc[4]).strip() not in ['','none','nan'] else None,
-                            "photo": parse_drive_link(str(row.iloc[6])) if len(row) > 6 and str(row.iloc[6]).strip() else "",
-                            "grad_year": str(row.iloc[7]).strip() if len(row) > 7 else "",
-                            "join_cc": str(row.iloc[8]).strip() if len(row) > 8 else "",
-                            "join_team": str(row.iloc[9]).strip() if len(row) > 9 else "",
-                            "bio": str(row.iloc[10]).strip() if len(row) > 10 else "",
-                            "personal_email": str(row.iloc[11]).strip() if len(row) > 11 else ""
+                            "photo": parse_drive_link(_raw_photo) if _raw_photo else "",
+                            "grad_year": str(row.iloc[6]).strip() if len(row) > 6 and pd.notna(row.iloc[6]) else "",
+                            "join_cc": str(row.iloc[7]).strip() if len(row) > 7 and pd.notna(row.iloc[7]) else "",
+                            "join_team": str(row.iloc[8]).strip() if len(row) > 8 and pd.notna(row.iloc[8]) else "",
+                            "bio": str(row.iloc[9]).strip() if len(row) > 9 and pd.notna(row.iloc[9]) else "",
+                            "personal_email": str(row.iloc[11]).strip() if len(row) > 11 and pd.notna(row.iloc[11]) else ""
                         }
                 continue
                 
@@ -1752,7 +1775,7 @@ if is_admin() and st.checkbox("🔍 كشف الطلبات غير المعروف�
     st.dataframe(df_raw[df_raw["Request Type"] == "Unknown Type"])
 
 tabs_list = ["📈 Operational Insights"]
-if is_admin(): tabs_list.extend(["🏪 Stores Analysis", "🔮 Workload Forecast", "👥 Team Performance & KPIs", "✏️ Manual Overrides", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison"])
+if is_admin(): tabs_list.extend(["🏪 Stores Analysis", "🔮 Workload Forecast", "👥 Team Performance & KPIs", "✏️ Manual Overrides", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison", "✉️ Motivation & Daily Emails"])
 elif st.session_state.role == "expert": tabs_list.extend(["🏪 Stores Analysis", "👥 Team Performance & KPIs", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison"])
 
 tabs = st.tabs(tabs_list)
@@ -3567,6 +3590,183 @@ if "⚖️ Period Comparison" in tabs_list:
                 st.info("لا توجد بيانات متاحة للمقارنة في هذه الفترات.")
         else:
             st.warning("رجاءً تأكد من اختيار فترة زمنية صحيحة (تاريخ بداية ونهاية) لكل من الفترتين.")
+
+# ── TAB 7 — Motivation & Daily Emails (Admin Only) ────────────────────────────────────────
+if "✉️ Motivation & Daily Emails" in tabs_list:
+    mot_idx = tabs_list.index("✉️ Motivation & Daily Emails")
+    with tabs[mot_idx]:
+        st.markdown("### ✉️ إرسال إيميلات الشكر والتحفيز اليومية للتيم")
+        st.markdown("ابعث رسالة شكر فردية لزميل متميز على أدائه أو سرعته أو جودته، أو ابعت ملخص تحفيزي يومي للتيم بالكامل بناءً على بيانات الفترة المختارة.")
+        st.divider()
+
+        _admin_sender_name = cur_user().get("display_name", "Team Leader")
+        _has_smtp = ("smtp" in st.secrets and "email" in st.secrets["smtp"] and "password" in st.secrets["smtp"])
+        if not _has_smtp:
+            st.warning("⚠️ إعدادات SMTP غير مفعلة في `st.secrets`؛ يمكنك استخدام زر فتح المسودة في Gmail أو تفعيل `smtp.email` و`smtp.password` للإرسال المباشر من الداشبورد.")
+
+        _email_members = []
+        for _un, _ud in st.session_state.db_users.items():
+            _pe = str(_ud.get("personal_email", "")).strip()
+            if _pe and _ud.get("role") in ["expert", "supervisor", "admin"]:
+                _email_members.append({
+                    "username": _un,
+                    "display_name": str(_ud.get("display_name", _un)).strip(),
+                    "agent_name": str(_ud.get("agent_name") or _ud.get("display_name") or _un).strip(),
+                    "email": _pe
+                })
+
+        _mot_t1, _mot_t2 = st.tabs(["🌟 رسالة شكر وتقدير فردية", "📣 إيميل تحفيزي يومي للتيم"])
+
+        with _mot_t1:
+            if not _email_members:
+                st.info("لا يوجد أعضاء مسجل لهم بريد إلكتروني (`personal_email`) في شيت Users حتى الآن.")
+            else:
+                _name_to_member = {f"{m['display_name']} ({m['email']})": m for m in _email_members}
+                _sel_m_label = st.selectbox("اختر الزميل", list(_name_to_member.keys()), key="mot_single_member")
+                _sel_m = _name_to_member[_sel_m_label]
+
+                _m_stats_line = ""
+                if "sc" in locals() and not sc.empty:
+                    _norm_m_agent = normalize_expert_name(_sel_m["agent_name"])
+                    _m_row_df = sc[sc["Expert"] == _norm_m_agent]
+                    if not _m_row_df.empty:
+                        _mr = _m_row_df.iloc[0]
+                        _m_stats_line = f"الترتيب: #{_mr['Rank']} | Cases/Day: {_mr['Cases/Day']} | الإنجاز: {_mr['% Achievement from Target']} | الجودة: {_mr['Service Quality']} | AFR: {_mr['AFR']}"
+
+                _preset_kind = st.selectbox(
+                    "قالب رسالة الشكر",
+                    [
+                        "⚡ شكر على سرعة الاستجابة (Fast AFR / SLA)",
+                        "🎯 شكر على دقة وجودة العمل (Zero / Low Quality Deductions)",
+                        "🚀 شكر على الإنتاجية والالتزام العالي",
+                        "✍️ رسالة مخصصة"
+                    ],
+                    key="mot_preset_kind"
+                )
+
+                _default_subj = f"🌟 شكراً لمجهودك المتميز ({_sel_m['display_name']}) — {d_from} إلى {d_to}"
+                if "سرعة الاستجابة" in _preset_kind:
+                    _default_msg = f"يعطيك ألف عافية يا {_sel_m['display_name']}! 👏\n\nحبيت أشكرك بشكل خاص على سرعتك العالية في الرد والالتزام بالـ SLA خلال الفترة ({d_from} إلى {d_to}). استمرارك بالمستوى ده بيفرق جداً في تجربة الفروع والفريق."
+                elif "جودة العمل" in _preset_kind:
+                    _default_msg = f"عاش يا {_sel_m['display_name']}! 🎯\n\nشكراً على دقتك العالية والتزامك بأعلى معايير الجودة في مراجعة وتقفيل الطلبات خلال الفترة ({d_from} إلى {d_to}). مجهودك محل تقدير كبير."
+                elif "الإنتاجية" in _preset_kind:
+                    _default_msg = f"ألف شكر يا {_sel_m['display_name']} على مجهودك وحماسك المستمر! 🚀\n\nأداؤك وإنتاجيتك خلال الفترة ({d_from} إلى {d_to}) نموذج ممتاز للتيم كله. ربنا يبارك في مجهودك ودايماً للأفضل."
+                else:
+                    _default_msg = f"أهلاً يا {_sel_m['display_name']}،\n\nحبيت أشكرك على مجهودك المتميز في الفترة ({d_from} إلى {d_to})."
+
+                _kudos_subj = st.text_input("عنوان الإيميل", value=_default_subj, key="mot_kudos_subj")
+                _kudos_body = st.text_area("نص رسالة الشكر", value=_default_msg, height=160, key="mot_kudos_body")
+                _include_my_stats = st.checkbox("إرفاق ملخص أرقامي في الفترة المحددة داخل الإيميل", value=bool(_m_stats_line), key="mot_inc_stats")
+
+                _stats_box_html = ""
+                if _include_my_stats and _m_stats_line:
+                    _stats_box_html = f"""
+                    <div style="background:#f1f5f9; border-left:4px solid #2563eb; padding:12px 16px; border-radius:8px; margin:14px 0; font-size:13px; color:#0f172a;">
+                        <b>📊 ملخص أدائك ({d_from} → {d_to}):</b><br>{html.escape(_m_stats_line)}
+                    </div>
+                    """
+
+                _kudos_html = f"""
+                <div style="font-family: Arial, sans-serif; line-height: 1.7; color: #1e293b; max-width: 620px; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+                    <h3 style="margin-top:0; color:#2563eb;">🌟 رسالة شكر وتقدير</h3>
+                    <p style="white-space: pre-line; margin: 12px 0;">{html.escape(_kudos_body)}</p>
+                    {_stats_box_html}
+                    <p style="margin-top:18px; margin-bottom:0; color:#475569;">مع خالص التقدير،<br><b>{html.escape(_admin_sender_name)}</b></p>
+                </div>
+                """
+
+                st.markdown("##### 👀 معاينة الإيميل")
+                st.markdown(_kudos_html, unsafe_allow_html=True)
+
+                _kc1, _kc2 = st.columns(2)
+                with _kc1:
+                    if st.button("🚀 إرسال إيميل الشكر الآن", use_container_width=True, type="primary", key="btn_send_kudos"):
+                        with st.spinner("جاري إرسال الإيميل..."):
+                            _ok_k = send_custom_html_email(
+                                _sel_m["email"],
+                                _kudos_subj,
+                                _kudos_html,
+                                f"{_kudos_body}\n\n{_m_stats_line if _include_my_stats else ''}",
+                                _admin_sender_name
+                            )
+                            if _ok_k:
+                                st.success(f"✅ تم إرسال إيميل الشكر إلى {_sel_m['display_name']} ({_sel_m['email']}) بنجاح!")
+                            else:
+                                st.error("❌ تعذر الإرسال. تأكد من إعدادات SMTP في Secrets.")
+                with _kc2:
+                    _gm_kudos_url = f"https://mail.google.com/mail/?view=cm&fs=1&to={urllib.parse.quote(_sel_m['email'])}&su={urllib.parse.quote(_kudos_subj)}&body={urllib.parse.quote(_kudos_body)}"
+                    st.markdown(f'<a href="{_gm_kudos_url}" target="_blank" style="display:block; padding:0.55rem 1rem; background-color:#f1f5f9; color:#0f172a; text-decoration:none; border-radius:10px; font-weight:700; font-size:0.92rem; text-align:center; border:1px solid #cbd5e1;">🌐 فتح كمسودة في Gmail</a>', unsafe_allow_html=True)
+
+        with _mot_t2:
+            _all_team_emails = [m["email"] for m in _email_members if m["email"]]
+            st.markdown(f"**المستلمون ({len(_all_team_emails)} عضو):** `{', '.join(_all_team_emails) if _all_team_emails else 'لا يوجد إيميلات مسجلة'}`")
+
+            _top3_names = []
+            if "sc" in locals() and not sc.empty:
+                _top3_names = sc.head(3)["Expert"].tolist()
+            _top3_txt = "، ".join(_top3_names) if _top3_names else "الأوائل في الترتيب"
+
+            _daily_subj = st.text_input("عنوان الإيميل اليومي التحفيزي", value=f"📣 ملخص وتحفيز التيم اليومي ({caption_text})", key="mot_daily_subj")
+            _daily_note = st.text_area(
+                "رسالة التحفيز / تركيز اليوم",
+                value=f"صباح الخير / مساء الخير يا أبطال! 🌟\n\nتحية كبيرة لكل واحد في التيم على مجهوده خلال الفترة ({caption_text}).\nأبرز المراكز المتقدمة حالياً: {_top3_txt}.\nخلونا نكمل بنفس الروح العالية والتركيز على سرعة الرد (AFR) ودقة الجودة اليوم.",
+                height=140,
+                key="mot_daily_note"
+            )
+
+            _tot_d = total if "total" in locals() else 0
+            _avg_d = curr_avg_per_day if "curr_avg_per_day" in locals() else 0.0
+            _afr_d = fmt_m(curr_afr_val) if "curr_afr_val" in locals() else "00:00:00"
+            _tat_d = fmt_m(curr_tat_val) if "curr_tat_val" in locals() else "00:00:00"
+
+            _daily_html = f"""
+            <div style="font-family: Arial, sans-serif; line-height: 1.7; color: #1e293b; max-width: 650px; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+                <h3 style="margin-top:0; color:#1d4ed8;">📣 ملخص وتحفيز التيم اليومي</h3>
+                <p style="white-space: pre-line; margin: 12px 0;">{html.escape(_daily_note)}</p>
+                <table style="width:100%; border-collapse:collapse; margin:16px 0; font-size:13px; text-align:center;">
+                    <tr style="background:#f8fafc; border-bottom:2px solid #cbd5e1;">
+                        <th style="padding:8px;">Tickets Count</th>
+                        <th style="padding:8px;">Avg / Day</th>
+                        <th style="padding:8px;">Avg AFR</th>
+                        <th style="padding:8px;">Avg TAT</th>
+                    </tr>
+                    <tr>
+                        <td style="padding:10px; font-weight:bold;">{_tot_d:,}</td>
+                        <td style="padding:10px; font-weight:bold; color:#2563eb;">{_avg_d:.1f}</td>
+                        <td style="padding:10px; font-weight:bold; color:#059669;">{_afr_d}</td>
+                        <td style="padding:10px; font-weight:bold; color:#d97706;">{_tat_d}</td>
+                    </tr>
+                </table>
+                <p style="margin-top:16px; margin-bottom:0; color:#475569;">بالتوفيق للجميع،<br><b>{html.escape(_admin_sender_name)}</b></p>
+            </div>
+            """
+
+            st.markdown("##### 👀 معاينة الإيميل اليومي")
+            st.markdown(_daily_html, unsafe_allow_html=True)
+
+            _dc1, _dc2 = st.columns(2)
+            with _dc1:
+                if st.button("🚀 إرسال الإيميل اليومي لكل التيم", use_container_width=True, type="primary", disabled=not _all_team_emails, key="btn_send_daily_all"):
+                    _sent_ok = 0
+                    _sent_fail = 0
+                    with st.spinner("جاري إرسال الإيميل التحفيزي للتيم..."):
+                        for _m in _email_members:
+                            if _m["email"]:
+                                if send_custom_html_email(_m["email"], _daily_subj, _daily_html, _daily_note, _admin_sender_name):
+                                    _sent_ok += 1
+                                else:
+                                    _sent_fail += 1
+                    if _sent_ok > 0 and _sent_fail == 0:
+                        st.success(f"✅ تم إرسال الإيميل اليومي بنجاح إلى {_sent_ok} من أعضاء التيم!")
+                    elif _sent_ok > 0:
+                        st.warning(f"⚠️ تم الإرسال لـ {_sent_ok} أعضاء وتعذر الإرسال لـ {_sent_fail}. راجع إعدادات SMTP.")
+                    else:
+                        st.error("❌ فشل الإرسال. تأكد من إعدادات SMTP في Secrets.")
+            with _dc2:
+                _bcc_str = ",".join(_all_team_emails)
+                _gm_daily_url = f"https://mail.google.com/mail/?view=cm&fs=1&bcc={urllib.parse.quote(_bcc_str)}&su={urllib.parse.quote(_daily_subj)}&body={urllib.parse.quote(_daily_note)}"
+                st.markdown(f'<a href="{_gm_daily_url}" target="_blank" style="display:block; padding:0.55rem 1rem; background-color:#f1f5f9; color:#0f172a; text-decoration:none; border-radius:10px; font-weight:700; font-size:0.92rem; text-align:center; border:1px solid #cbd5e1;">🌐 فتح مسودة جماعية في Gmail</a>', unsafe_allow_html=True)
+
 
 st.info(f"⏱️ Operational Sync Status: Metrics loaded completely across {len(df)} synced records.")
 # --- END OF SCRIPT ---
