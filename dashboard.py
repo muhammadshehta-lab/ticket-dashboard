@@ -1984,19 +1984,20 @@ with tabs[0]:
                 _mvp_q_badge = "✅ 100% Quality" if _mvp_row["Zero_Err"] == 1 else "⭐ Top Volume"
                 _show_mvp_nums = is_admin() or (_mvp_name == my_agent_name())
                 _mvp_badges_html = (
-                    f'<span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:var(--ink);">🎫 {_mvp_tix} تيكت</span>'
-                    f'<span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:#10b981;">⏱️ AFR {_mvp_afr}</span>'
-                    f'<span style="background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:700; color:#2563eb;">{_mvp_q_badge}</span>'
+                    f'<span style="background:var(--surface); border:1.5px solid rgba(37,99,235,0.25); padding:9px 15px; border-radius:12px; font-size:0.95rem; font-weight:800; color:var(--ink); box-shadow:0 2px 6px rgba(0,0,0,0.04);">🎫 {_mvp_tix} تيكت</span>'
+                    f'<span style="background:var(--surface); border:1.5px solid rgba(16,185,129,0.3); padding:9px 15px; border-radius:12px; font-size:0.95rem; font-weight:800; color:#10b981; box-shadow:0 2px 6px rgba(0,0,0,0.04);">⏱️ AFR {_mvp_afr}</span>'
+                    f'<span style="background:var(--surface); border:1.5px solid rgba(245,158,11,0.35); padding:9px 15px; border-radius:12px; font-size:0.95rem; font-weight:800; color:#2563eb; box-shadow:0 2px 6px rgba(0,0,0,0.04);">{_mvp_q_badge}</span>'
                 ) if _show_mvp_nums else (
-                    f'<span style="background:var(--surface); border:1px solid var(--line); padding:6px 14px; border-radius:10px; font-size:0.86rem; font-weight:800; color:#d97706;">🏆 Star of the Day</span>'
+                    f'<span style="background:var(--surface); border:1.5px solid {border_col if "border_col" in locals() else "#f59e0b"}66; padding:9px 18px; border-radius:999px; font-size:0.95rem; font-weight:800; color:#d97706;">🏆 Star of the Day</span>'
                 )
                 st.markdown(f"""
-                <div style="background: linear-gradient(135deg, rgba(37,99,235,0.10) 0%, rgba(245,158,11,0.10) 100%); border: 1px solid rgba(245,158,11,0.35); border-radius: 16px; padding: 14px 20px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
-                    <div style="display:flex; align-items:center; gap:14px;">
-                        <img src="{html.escape(_mvp_photo)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width:62px; height:62px; border-radius:50%; object-fit:cover; object-position:top; border:3px solid #f59e0b; padding:2px;">
+                <div style="background: linear-gradient(135deg, rgba(37,99,235,0.12) 0%, rgba(245,158,11,0.14) 55%, rgba(16,185,129,0.08) 100%); border: 2px solid rgba(245,158,11,0.45); border-radius: 20px; padding: 20px 24px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px; box-shadow: 0 10px 24px -6px rgba(245,158,11,0.16);">
+                    <div style="display:flex; align-items:center; gap:18px;">
+                        <img src="{html.escape(_mvp_photo)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'" style="width:84px; height:84px; border-radius:50%; object-fit:cover; object-position:top; border:4px solid #f59e0b; padding:3px; box-shadow:0 6px 16px rgba(245,158,11,0.28);">
                         <div>
-                            <div style="font-size:0.75rem; font-weight:800; color:#d97706; text-transform:uppercase; letter-spacing:0.06em;">🌟 MVP Spotlight · نجم آخر يوم عمل ({_latest_day})</div>
-                            <div style="font-size:1.2rem; font-weight:800; color:var(--ink);">{html.escape(_mvp_name)}</div>
+                            <div style="display:inline-block; background:rgba(245,158,11,0.18); color:#b45309; padding:3px 10px; border-radius:999px; font-size:0.8rem; font-weight:800; letter-spacing:0.04em; margin-bottom:6px;">🌟 MVP SPOTLIGHT · نجم آخر يوم عمل ({_latest_day})</div>
+                            <div style="font-size:1.42rem; font-weight:900; color:var(--ink); line-height:1.25;">{html.escape(_mvp_name)}</div>
+                            <div style="font-size:0.86rem; color:var(--muted); font-weight:600; margin-top:4px;">👏 تقدير خاص لأعلى أداء وتأثير في آخر يوم عمل</div>
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -2004,59 +2005,6 @@ with tabs[0]:
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
-
-    # ── 1. AUTO DAILY BRIEF (EXECUTIVE SUMMARY) ──
-    if not dfm.empty:
-        _valid_afr = dfm["Response Take (min)"].dropna() if "Response Take (min)" in dfm.columns else pd.Series(dtype=float)
-        _sla_met_pct = ((_valid_afr <= global_sla_afr).mean() * 100.0) if not _valid_afr.empty else 0.0
-        _hr_counts = dfm.groupby("Hour").size()
-        _peak_h = int(_hr_counts.idxmax()) if not _hr_counts.empty else 0
-        _peak_h_cnt = int(_hr_counts.max()) if not _hr_counts.empty else 0
-        _peak_h_lbl = "12 AM" if _peak_h == 0 else ("12 PM" if _peak_h == 12 else (f"{_peak_h} AM" if _peak_h < 12 else f"{_peak_h - 12} PM"))
-        _top_hic_s = dfm["HIC"].value_counts()
-        _top_hic_name = str(_top_hic_s.index[0]) if not _top_hic_s.empty else "N/A"
-        _top_hic_pct = (_top_hic_s.iloc[0] / len(dfm) * 100.0) if not _top_hic_s.empty else 0.0
-        _top_rt_s = dfm["Request Type"].value_counts()
-        _top_rt_name = str(_top_rt_s.index[0]) if not _top_rt_s.empty else "N/A"
-        _top_rt_pct = (_top_rt_s.iloc[0] / len(dfm) * 100.0) if not _top_rt_s.empty else 0.0
-        _sla_color = "#10b981" if _sla_met_pct >= 85 else ("#f59e0b" if _sla_met_pct >= 70 else "#ef4444")
-
-        with st.container(border=True):
-            st.markdown(f"""
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-                <div style="font-size:1.05rem; font-weight:800; color:var(--ink);">📋 Executive Auto-Brief <span style="font-size:0.8rem; font-weight:600; color:var(--muted);">({caption_text})</span></div>
-                <span style="padding:4px 12px; border-radius:999px; font-size:0.78rem; font-weight:800; background:{_sla_color}18; color:{_sla_color}; border:1px solid {_sla_color}40;">SLA ≤ {int(global_sla_afr)}m Compliance: {_sla_met_pct:.1f}%</span>
-            </div>
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:10px; font-size:0.9rem; color:var(--ink-2);">
-                <div style="background:var(--surface-2); padding:10px 14px; border-radius:10px; border-left:3px solid #2563eb;">
-                    <b>🔥 ساعة الذروة (Peak Hour):</b><br>{_peak_h_lbl} ({_peak_h_cnt:,} تيكت)
-                </div>
-                <div style="background:var(--surface-2); padding:10px 14px; border-radius:10px; border-left:3px solid #0ea5e9;">
-                    <b>🏥 أعلى شركة تأمين (Top HIC):</b><br>{html.escape(_top_hic_name)} ({_top_hic_pct:.1f}%)
-                </div>
-                <div style="background:var(--surface-2); padding:10px 14px; border-radius:10px; border-left:3px solid #8b5cf6;">
-                    <b>📌 أكثر نوع طلب (Top Type):</b><br>{html.escape(_top_rt_name)} ({_top_rt_pct:.1f}%)
-                </div>
-                <div style="background:var(--surface-2); padding:10px 14px; border-radius:10px; border-left:3px solid {_sla_color};">
-                    <b>⏱️ متوسط السرعة (AFR / TAT):</b><br>{fmt_m(curr_afr_val)} / {fmt_m(curr_tat_val)}
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-            _wa_brief = (
-                f"📊 *In-Store Requests Brief ({caption_text})*\n"
-                f"• Total Tickets: *{total:,}* (Avg: {curr_avg_per_day:.1f}/day)\n"
-                f"• Completed: *{ok:,}* ({ok_pct:.1f}%) | Issues: *{issue:,}* ({issue_pct:.1f}%)\n"
-                f"• Avg Response (AFR): *{fmt_m(curr_afr_val)}* | Avg Service (TAT): *{fmt_m(curr_tat_val)}*\n"
-                f"• SLA Compliance (≤{int(global_sla_afr)} min): *{_sla_met_pct:.1f}%*\n"
-                f"• Peak Hour: *{_peak_h_lbl}* ({_peak_h_cnt:,} tickets)\n"
-                f"• Top HIC: *{_top_hic_name}* ({_top_hic_pct:.1f}%) | Top Type: *{_top_rt_name}* ({_top_rt_pct:.1f}%)"
-            )
-            if is_admin():
-                with st.expander("📲 نسخ الملخص جاهز للواتساب / الإيميل (Copy-Ready Brief)", expanded=False):
-                    st.code(_wa_brief, language=None)
-
-
     st.write("")
     
     if is_admin():
