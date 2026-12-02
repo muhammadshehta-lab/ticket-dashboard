@@ -69,6 +69,18 @@ def _save_store():
     except Exception as e: print(f"Store save error: {e}")
 def _hash(pw: str) -> str: return hashlib.sha256(pw.encode()).hexdigest()
 
+def format_sheet_date_val(val):
+    s = str(val).strip()
+    if not s or s.lower() in ("nan", "none", "n/a"):
+        return ""
+    if re.fullmatch(r"\d{5}", s):
+        try:
+            dt = pd.to_datetime(int(s), unit="D", origin="1899-12-30")
+            return dt.strftime("%Y-%m-%d")
+        except Exception:
+            return s
+    return s
+
 def parse_drive_link(raw_url):
     raw_url = str(raw_url).strip()
     if "drive.google.com" in raw_url:
@@ -751,14 +763,15 @@ def load_data_master():
                         _g_val = str(row.iloc[6]).strip() if len(row) > 6 and pd.notna(row.iloc[6]) else ""
                         _raw_photo = _f_val if (_f_val and _f_val.lower() not in ["nan", "none"]) else (_g_val if (_g_val.startswith("data:image") or "drive.google.com" in _g_val or "http" in _g_val) else "")
                         fetched_users[u_key] = {
+                            "username": u_key,
                             "password_hash": final_hash,
                             "role": str(row.iloc[2]).strip().lower(),
                             "display_name": str(row.iloc[3]).strip(),
                             "agent_name": str(row.iloc[4]).strip() if str(row.iloc[4]).strip() not in ['','none','nan'] else None,
                             "photo": parse_drive_link(_raw_photo) if _raw_photo else "",
-                            "grad_year": str(row.iloc[6]).strip() if len(row) > 6 and pd.notna(row.iloc[6]) else "",
-                            "join_cc": str(row.iloc[7]).strip() if len(row) > 7 and pd.notna(row.iloc[7]) else "",
-                            "join_team": str(row.iloc[8]).strip() if len(row) > 8 and pd.notna(row.iloc[8]) else "",
+                            "grad_year": format_sheet_date_val(row.iloc[6]) if len(row) > 6 and pd.notna(row.iloc[6]) else "",
+                            "join_cc": format_sheet_date_val(row.iloc[7]) if len(row) > 7 and pd.notna(row.iloc[7]) else "",
+                            "join_team": format_sheet_date_val(row.iloc[8]) if len(row) > 8 and pd.notna(row.iloc[8]) else "",
                             "bio": str(row.iloc[9]).strip() if len(row) > 9 and pd.notna(row.iloc[9]) else "",
                             "personal_email": str(row.iloc[11]).strip() if len(row) > 11 and pd.notna(row.iloc[11]) else ""
                         }
@@ -1734,18 +1747,19 @@ def generate_pptx_summary(d_from_str, d_to_str, total_val, avg_per_day_val, ok_v
 # ══════════════════════════════════════════════════════════════════════════════════
 #  DASHBOARD MAIN MODULE
 # ══════════════════════════════════════════════════════════════════════════════════
-global_settings = overrides().get("GLOBAL_SETTINGS", {})
+run_overrides = _load_store().get("overrides", {})
+global_settings = run_overrides.get("GLOBAL_SETTINGS", {})
 global_target = float(global_settings.get("GLOBAL_TARGET", 0))
 global_sla_afr = float(global_settings.get("SLA_AFR", 15.0))
 
 def get_period_adjustments(d_start, d_end):
     adjs = {exp: 0 for exp in OFFICIAL_EXPERTS}
-    if "daily_adjustments" in overrides():
+    if "daily_adjustments" in run_overrides:
         curr_d = pd.to_datetime(d_start).date()
         end_d = pd.to_datetime(d_end).date()
         while curr_d <= end_d:
             d_str = curr_d.strftime("%Y-%m-%d")
-            day_adjs = overrides()["daily_adjustments"].get(d_str, {})
+            day_adjs = run_overrides["daily_adjustments"].get(d_str, {})
             for ag, v in day_adjs.items():
                 if ag in adjs: adjs[ag] += v
             curr_d += timedelta(days=1)
@@ -2482,7 +2496,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
             sc_g["Tickets Count"] = sc_g["Tickets Count"].fillna(0).astype(int)
             sc_g["Emails Count"] = sc_g["Emails Count"].fillna(0).astype(int)
             
-            period_adjs_g = overrides().get(PERIOD_KEY, {}).get("agent_adjustments", {})
+            period_adjs_g = run_overrides.get(PERIOD_KEY, {}).get("agent_adjustments", {})
             sc_g["Tickets Count"] = sc_g.apply(lambda row: row["Tickets Count"] + int(period_adjs_g.get(str(row["Expert"]).strip(), 0)), axis=1)
             sc_g["Working Days"] = sc_g["Expert"].apply(lambda x: curr_roster_counts.get(x, {}).get("wd", 0))
             sc_g["JHAH Requests"] = sc_g.apply(lambda row: int(float(out_req_dict.get(str(row["Expert"]).strip().lower(), {}).get("JHAH", 0) or 0)), axis=1)
@@ -2501,39 +2515,32 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                 if mean_cases_g > 0: return f"{(v / mean_cases_g * 100):.1f}"
                 return "0.0"
                 
+            _official_rank_idx_g = {name.lower(): idx for idx, name in enumerate(OFFICIAL_EXPERTS)}
             sc_g["Qty Bonus"] = sc_g["Expert"].apply(lambda x: float(expert_bonus_qty.get(str(x).strip().lower(), 0.0)))
             sc_g["Qual Bonus"] = sc_g["Expert"].apply(lambda x: float(expert_bonus_qual.get(str(x).strip().lower(), 0.0)))
             
             sc_g["Bonus Score"] = sc_g["Qty Bonus"] + sc_g["Qual Bonus"]
+            sc_g["_ach_num_g"] = sc_g["Cases/Day"].apply(get_ach_g).astype(float) + sc_g["Qty Bonus"]
+            sc_g["_qual_num_g"] = 100.0 - sc_g["Expert"].apply(lambda x: float(expert_quality_deductions.get(str(x).strip().lower(), 0.0))) + sc_g["Qual Bonus"]
+            sc_g["_inc_num_g"] = sc_g.apply(
+                lambda row: min(2500.0 * (float(row["_ach_num_g"]) / 100.0), 2500.0) + (600.0 * (float(row["_qual_num_g"]) / 100.0)),
+                axis=1
+            )
+            sc_g["% Achievement from Target"] = sc_g["_ach_num_g"].apply(lambda v: f"{float(v):.1f}%")
+            sc_g["Service Quality"] = sc_g["_qual_num_g"].apply(lambda v: f"{float(v):.1f}%")
+            sc_g["Prospected Incentive"] = sc_g["_inc_num_g"].apply(lambda v: f"{float(v):,.0f} EGP")
             
-            sc_g["Base Achievement"] = sc_g["Cases/Day"].apply(get_ach_g).astype(float)
-            sc_g["% Achievement from Target"] = sc_g.apply(lambda row: f"{row['Base Achievement'] + row['Qty Bonus']:.1f}%", axis=1)
-            
-            sc_g["Service Quality"] = sc_g.apply(lambda row: f"{100.0 - float(expert_quality_deductions.get(str(row['Expert']).strip().lower(), 0.0)) + row['Qual Bonus']:.1f}%", axis=1)
-            
-            def calc_incentive_g(row):
-                try: achiev = float(str(row["% Achievement from Target"]).replace("%", "")) / 100.0
-                except: achiev = 0.0
-                count_inc = min(2500 * achiev, 2500)
-                try: qual = float(str(row["Service Quality"]).replace("%", "")) / 100.0
-                except: qual = 0.0
-                return f"{count_inc + (600 * qual):,.0f} EGP"
-                
-            sc_g["Prospected Incentive"] = sc_g.apply(calc_incentive_g, axis=1)
-            
-            sc_g["_sort_inc"] = sc_g["Prospected Incentive"].astype(str).str.replace(',', '', regex=False).str.replace(' EGP', '', regex=False).astype(float)
-            sc_g["_sort_qual"] = sc_g["Service Quality"].astype(str).str.replace('%', '', regex=False).astype(float)
-            sc_g["_sort_achiev"] = sc_g["% Achievement from Target"].astype(str).str.replace('%', '', regex=False).astype(float)
             sc_g["_sort_cpd"] = pd.to_numeric(sc_g["Cases/Day"], errors="coerce").fillna(0.0)
-            sc_g["_sort_tix"] = pd.to_numeric(sc_g["Tickets Count"], errors="coerce").fillna(0)
+            sc_g["_sort_tix"] = pd.to_numeric(sc_g["Tickets Count"], errors="coerce").fillna(0).astype(int)
+            sc_g["_sort_roster_ord"] = sc_g["Expert"].apply(lambda x: _official_rank_idx_g.get(str(x).strip().lower(), 999))
             sc_g.sort_values(
-                by=["_sort_inc", "_sort_qual", "_sort_achiev", "_sort_cpd", "_sort_tix", "Expert"],
-                ascending=[False, False, False, False, False, True],
+                by=["_inc_num_g", "_ach_num_g", "_qual_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
+                ascending=[False, False, False, False, False, True, True],
                 kind="mergesort",
                 inplace=True,
             )
             sc_g.insert(0, "Rank", [str(i) for i in range(1, len(sc_g) + 1)])
-            sc_g.drop(columns=["_sort_inc", "_sort_qual", "_sort_achiev", "_sort_cpd", "_sort_tix", "Base Achievement", "Qty Bonus", "Qual Bonus"], inplace=True, errors="ignore")
+            sc_g.drop(columns=["_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True, errors="ignore")
             
             cols_order = ["Rank"] + [c for c in sc_g.columns if c != "Rank"]
             sc_g = sc_g[cols_order]
@@ -2916,41 +2923,40 @@ if "👥 Team Performance & KPIs" in tabs_list:
             if mean_cases_val > 0: return f"{(v / mean_cases_val * 100):.1f}"
             return "0.0"
             
+        _official_rank_idx = {name.lower(): idx for idx, name in enumerate(OFFICIAL_EXPERTS)}
         sc["Qty Bonus"] = sc["Expert"].apply(lambda x: float(expert_bonus_qty.get(str(x).strip().lower(), 0.0)))
         sc["Qual Bonus"] = sc["Expert"].apply(lambda x: float(expert_bonus_qual.get(str(x).strip().lower(), 0.0)))
 
         sc["Bonus Score"] = sc["Qty Bonus"] + sc["Qual Bonus"]
-        sc["Base Achievement"] = sc["Cases/Day"].apply(get_ach).astype(float)
-        sc["% Achievement from Target"] = sc.apply(lambda row: f"{row['Base Achievement'] + row['Qty Bonus']:.1f}%", axis=1)
-        
-        sc["Service Quality"] = sc.apply(lambda row: f"{100.0 - float(expert_quality_deductions.get(str(row['Expert']).strip().lower(), 0.0)) + row['Qual Bonus']:.1f}%", axis=1)
-        
-        def calc_incentive(row):
-            try: achiev = float(str(row["% Achievement from Target"]).replace("%", "")) / 100.0
-            except: achiev = 0.0
-            count_inc = min(2500 * achiev, 2500)
-            try: qual = float(str(row["Service Quality"]).replace("%", "")) / 100.0
-            except: qual = 0.0
-            return f"{count_inc + (600 * qual):,.0f} EGP"
-            
-        sc["Prospected Incentive"] = sc.apply(calc_incentive, axis=1)
+        sc["_ach_num"] = sc["Cases/Day"].apply(get_ach).astype(float) + sc["Qty Bonus"]
+        sc["_qual_num"] = 100.0 - sc["Expert"].apply(lambda x: float(expert_quality_deductions.get(str(x).strip().lower(), 0.0))) + sc["Qual Bonus"]
+        sc["_inc_num"] = sc.apply(
+            lambda row: min(2500.0 * (float(row["_ach_num"]) / 100.0), 2500.0) + (600.0 * (float(row["_qual_num"]) / 100.0)),
+            axis=1
+        )
+        sc["% Achievement from Target"] = sc["_ach_num"].apply(lambda v: f"{float(v):.1f}%")
+        sc["Service Quality"] = sc["_qual_num"].apply(lambda v: f"{float(v):.1f}%")
+        sc["Prospected Incentive"] = sc["_inc_num"].apply(lambda v: f"{float(v):,.0f} EGP")
 
-        # ── SMART RANKING SYSTEM ──
+        # ── DETERMINISTIC SMART RANKING SYSTEM ──
+        # Priority:
+        # 1) Prospected Incentive (_inc_num) descending
+        # 2) Count Achievement (_ach_num) descending (so 103% > 102% > 97%)
+        # 3) Service Quality (_qual_num) descending
+        # 4) Cases/Day, Tickets Count descending, AFR ascending, deterministic roster tie-breaker
         if not sc.empty:
-            sc["_sort_inc"] = sc["Prospected Incentive"].astype(str).str.replace(',', '', regex=False).str.replace(' EGP', '', regex=False).astype(float)
-            sc["_sort_qual"] = sc["Service Quality"].astype(str).str.replace('%', '', regex=False).astype(float)
-            sc["_sort_achiev"] = sc["% Achievement from Target"].astype(str).str.replace('%', '', regex=False).astype(float)
             sc["_sort_cpd"] = pd.to_numeric(sc["Cases/Day"], errors="coerce").fillna(0.0)
-            sc["_sort_tix"] = pd.to_numeric(sc["Tickets Count"], errors="coerce").fillna(0)
+            sc["_sort_tix"] = pd.to_numeric(sc["Tickets Count"], errors="coerce").fillna(0).astype(int)
             sc["_sort_afr"] = pd.to_numeric(sc["_AFR_val"], errors="coerce").fillna(999999.0)
+            sc["_sort_roster_ord"] = sc["Expert"].apply(lambda x: _official_rank_idx.get(str(x).strip().lower(), 999))
             sc.sort_values(
-                by=["_sort_inc", "_sort_qual", "_sort_achiev", "_sort_cpd", "_sort_tix", "_sort_afr", "Expert"],
-                ascending=[False, False, False, False, False, True, True],
+                by=["_inc_num", "_ach_num", "_qual_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
+                ascending=[False, False, False, False, False, True, True, True],
                 kind="mergesort",
                 inplace=True,
             )
             sc.insert(0, "Rank", [str(i) for i in range(1, len(sc) + 1)])
-            sc.drop(columns=["_sort_inc", "_sort_qual", "_sort_achiev", "_sort_cpd", "_sort_tix", "_sort_afr", "Base Achievement", "Qty Bonus", "Qual Bonus"], inplace=True)
+            sc.drop(columns=["_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True)
         else: sc.insert(0, "Rank", [])
             
         cols_sc = ["Rank"] + [col for col in sc.columns if col != "Rank"]
@@ -3164,7 +3170,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 try:
                     pts = afr_str.split(':')
                     mins = int(pts[0])*60 + int(pts[1]) + int(pts[2])/60.0
-                    if mins <= overrides().get("GLOBAL_SETTINGS", {}).get("SLA_AFR", 15.0):
+                    if mins <= global_sla_afr:
                         styles[row.index.get_loc("AFR")] += '; color: #16a34a; font-weight: 900;'
                     else:
                         styles[row.index.get_loc("AFR")] += '; color: #dc2626; font-weight: 900;'
@@ -3407,37 +3413,67 @@ if "✏️ Manual Overrides" in tabs_list:
 if "🧑‍🤝‍🧑 Team Profiles" in tabs_list:
     with tabs[tabs_list.index("🧑‍🤝‍🧑 Team Profiles")]:
         st.markdown("### 🧑‍🤝‍🧑 Approvals Team Profiles")
-        with st.expander("📷 تحديث صورتي الشخصية (Update My Profile Photo)", expanded=False):
-            _my_u = cur_user()
-            _fb_tp = "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
-            _my_ph_cur = _my_u.get("photo", "") or _fb_tp
+        _my_u = cur_user()
+        _fb_tp = "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+        _my_ph_cur = _my_u.get("photo", "") or _fb_tp
+
+        with st.container(border=True):
+            st.markdown("#### 👤 ملفي الشخصي وتحديث بياناتي وإيميلي وصورتي (My Profile, Email & Photo)")
             _mp1, _mp2 = st.columns([1, 3])
             with _mp1:
-                st.markdown(f'<img src="{html.escape(_my_ph_cur)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'{_fb_tp}\'" style="width:86px; height:86px; border-radius:50%; object-fit:cover; object-position:top; border:3px solid #2563eb; margin-top:6px;">', unsafe_allow_html=True)
-            with _mp2:
-                _my_up_ph = st.file_uploader("اختر صورتك (JPG / PNG)", type=["jpg", "jpeg", "png", "webp"], key="self_up_ph_tp")
+                st.markdown(f'<img src="{html.escape(_my_ph_cur)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'{_fb_tp}\'" style="width:96px; height:96px; border-radius:50%; object-fit:cover; object-position:top; border:3px solid #2563eb; margin-top:6px;">', unsafe_allow_html=True)
+                _my_up_ph = st.file_uploader("📷 اختر صورتك (JPG / PNG)", type=["jpg", "jpeg", "png", "webp"], key="self_up_ph_tp")
                 if _my_up_ph is not None:
-                    if st.button("💾 حفظ صورتي الشخصية", key="btn_self_ph_tp", use_container_width=True):
+                    if st.button("💾 حفظ الصورة الشخصية", key="btn_self_ph_tp", use_container_width=True):
                         _b64_self = encode_profile_photo_b64(_my_up_ph)
                         if update_sheet_user_photo(me(), _b64_self):
                             st.success("✅ تم تحديث صورتك بنجاح!"); time.sleep(1); st.cache_data.clear(); st.rerun()
+            with _mp2:
+                with st.form("tp_self_details_form"):
+                    _f_c1, _f_c2 = st.columns(2)
+                    with _f_c1:
+                        _tp_grad = st.text_input("🎓 Graduation Year", value=format_sheet_date_val(_my_u.get("grad_year", "")))
+                        _tp_jcc = st.text_input("🏢 Joined CC", value=format_sheet_date_val(_my_u.get("join_cc", "")))
+                    with _f_c2:
+                        _tp_jtm = st.text_input("🚀 Joined Team", value=format_sheet_date_val(_my_u.get("join_team", "")))
+                        _tp_email = st.text_input("📧 Email", value=str(_my_u.get("personal_email", "")))
+                    _tp_bio = st.text_input("✍️ Bio / Quote", value=str(_my_u.get("bio", "")))
+                    if st.form_submit_button("💾 حفظ بياناتي وإيميلي", use_container_width=True):
+                        _updated_self = {
+                            "photo": _my_u.get("photo", ""),
+                            "grad_year": _tp_grad.strip(),
+                            "join_cc": _tp_jcc.strip(),
+                            "join_team": _tp_jtm.strip(),
+                            "bio": _tp_bio.strip(),
+                            "personal_email": _tp_email.strip()
+                        }
+                        update_sheet_profile(me(), _updated_self)
+                        st.success("✅ تم حفظ بياناتك وإيميلك بنجاح!"); time.sleep(1); st.cache_data.clear(); st.rerun()
+
         st.write("")
-        team_members = [u for uid, u in st.session_state.db_users.items() if u["role"] in ["expert", "admin", "supervisor"]]
+        team_members = [(uid, u) for uid, u in st.session_state.db_users.items() if u["role"] in ["expert", "admin", "supervisor"]]
         cols = st.columns(3)
-        for i, member in enumerate(team_members):
+        for i, (uid, member) in enumerate(team_members):
             photo_url = member.get("photo", "") or "https://cdn-icons-png.flaticon.com/512/3135/3135715.png" 
             r_badge = "👑 ADMIN" if member['role'] == 'admin' else ("👁️ SUPERVISOR" if member['role'] == 'supervisor' else "⭐ EXPERT")
             safe_dn = html.escape(str(member.get('display_name', 'Unknown')))
-            safe_grad = html.escape(str(member.get('grad_year') or 'N/A'))
-            safe_jc = html.escape(str(member.get('join_cc') or 'N/A'))
-            safe_jt = html.escape(str(member.get('join_team') or 'N/A'))
+            safe_uid = html.escape(str(uid))
+            safe_role_lbl = html.escape(str(member.get('role', 'expert')).upper())
+            safe_agent_lbl = html.escape(str(member.get('agent_name') or member.get('display_name') or '–'))
+            safe_grad = html.escape(format_sheet_date_val(member.get('grad_year')) or 'N/A')
+            safe_jc = html.escape(format_sheet_date_val(member.get('join_cc')) or 'N/A')
+            safe_jt = html.escape(format_sheet_date_val(member.get('join_team')) or 'N/A')
+            safe_email = html.escape(str(member.get('personal_email') or 'N/A'))
             safe_bio = html.escape(str(member.get('bio') or 'لا توجد نبذة شخصية.'))
             safe_photo = html.escape(str(photo_url))
             card_html = f"""
             <div class="profile-card">
-                <img src="{safe_photo}" class="profile-img" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
+                <img src="{safe_photo}" class="profile-img" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'https://cdn-icons-png.flaticon.com/512/3135/3135715.png\'">
                 <div class="profile-name">{safe_dn}</div>
-                <div class="profile-role">{r_badge}</div>
+                <div class="profile-role">{r_badge} · ID: {safe_uid}</div>
+                <div class="profile-detail"><span>🪪 Role</span> <b>{safe_role_lbl}</b></div>
+                <div class="profile-detail"><span>🧑‍💼 Agent Key</span> <b>{safe_agent_lbl}</b></div>
+                <div class="profile-detail"><span>📧 Email</span> <b>{safe_email}</b></div>
                 <div class="profile-detail"><span>🎓 Graduation</span> <b>{safe_grad}</b></div>
                 <div class="profile-detail"><span>🏢 Joined CC</span> <b>{safe_jc}</b></div>
                 <div class="profile-detail"><span>🚀 Joined Team</span> <b>{safe_jt}</b></div>
