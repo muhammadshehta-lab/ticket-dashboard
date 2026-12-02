@@ -3649,61 +3649,158 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
                 _sel_m_label = st.selectbox("اختر الزميل", list(_name_to_member.keys()), key="mot_single_member")
                 _sel_m = _name_to_member[_sel_m_label]
 
+                _m_stats_dict = {}
                 _m_stats_line = ""
                 if "sc" in locals() and not sc.empty:
                     _norm_m_agent = normalize_expert_name(_sel_m["agent_name"])
                     _m_row_df = sc[sc["Expert"] == _norm_m_agent]
                     if not _m_row_df.empty:
                         _mr = _m_row_df.iloc[0]
-                        _m_stats_line = f"الترتيب: #{_mr['Rank']} | Cases/Day: {_mr['Cases/Day']} | الإنجاز: {_mr['% Achievement from Target']} | الجودة: {_mr['Service Quality']} | AFR: {_mr['AFR']}"
+                        _m_stats_dict = {
+                            "الترتيب": f"#{_mr['Rank']}",
+                            "Cases/Day": f"{_mr['Cases/Day']}",
+                            "الإنجاز": f"{_mr['% Achievement from Target']}",
+                            "الجودة": f"{_mr['Service Quality']}",
+                            "AFR": f"{_mr['AFR']}",
+                        }
+                        _m_stats_line = (
+                            f"الترتيب: #{_mr['Rank']} | Cases/Day: {_mr['Cases/Day']} | "
+                            f"الإنجاز: {_mr['% Achievement from Target']} | الجودة: {_mr['Service Quality']} | AFR: {_mr['AFR']}"
+                        )
 
-                _preset_kind = st.selectbox(
-                    "قالب رسالة الشكر",
-                    [
-                        "⚡ شكر على سرعة الاستجابة (Fast AFR / SLA)",
-                        "🎯 شكر على دقة وجودة العمل (Zero / Low Quality Deductions)",
-                        "🚀 شكر على الإنتاجية والالتزام العالي",
-                        "✍️ رسالة مخصصة"
-                    ],
-                    key="mot_preset_kind"
-                )
+                _d_from_str = str(d_from)
+                _d_to_str = str(d_to)
+                _m_disp = _sel_m["display_name"]
+                _m_key_id = _sel_m["username"]
 
-                _default_subj = f"🌟 شكراً لمجهودك المتميز ({_sel_m['display_name']}) — {d_from} إلى {d_to}"
+                _c_p1, _c_p2 = st.columns(2)
+                with _c_p1:
+                    _preset_kind = st.selectbox(
+                        "قالب رسالة الشكر",
+                        [
+                            "⚡ سرعة الاستجابة والالتزام بالـ SLA",
+                            "🎯 دقة وجودة العمل وتقليل الإرجاع",
+                            "🚀 إنتاجية عالية وثبات في الأداء",
+                            "🤝 أثر مباشر ودعم للتيم والشيفت",
+                            "🌱 دفعة تقدير وتحفيز معنوي",
+                            "✍️ رسالة مخصصة"
+                        ],
+                        key="mot_preset_kind"
+                    )
+                with _c_p2:
+                    _closing_prompt = st.selectbox(
+                        "ختام تشجيعي مقترح",
+                        [
+                            "استمرارك بالمستوى ده بيفرق جداً في تجربة الفروع والفريق.",
+                            "مجهودك متشاف ومقدّر، ومكملين بنفس الروح العالية.",
+                            "إضافة حقيقية للتيم — ربنا يبارك في مجهودك ودايماً للأفضل."
+                        ],
+                        key="mot_closing_kind"
+                    )
+
+                _highlight_parts = []
+                if _m_stats_dict:
+                    if _m_stats_dict.get("AFR") and _m_stats_dict["AFR"] != "00:00:00":
+                        _highlight_parts.append(f"بمتوسط استجابة {_m_stats_dict['AFR']}")
+                    if _m_stats_dict.get("الجودة"):
+                        _highlight_parts.append(f"وجودة {_m_stats_dict['الجودة']}")
+                    if _m_stats_dict.get("Cases/Day"):
+                        _highlight_parts.append(f"بمعدل {_m_stats_dict['Cases/Day']} حالة/يوم")
+                _highlight_txt = (" (" + "، ".join(_highlight_parts) + ")") if _highlight_parts else ""
+
+                _default_subj = f"🌟 تقدير خاص لمجهودك ({_m_disp}) — {_d_from_str} إلى {_d_to_str}"
                 if "سرعة الاستجابة" in _preset_kind:
-                    _default_msg = f"يعطيك ألف عافية يا {_sel_m['display_name']}! 👏\n\nحبيت أشكرك بشكل خاص على سرعتك العالية في الرد والالتزام بالـ SLA خلال الفترة ({d_from} إلى {d_to}). استمرارك بالمستوى ده بيفرق جداً في تجربة الفروع والفريق."
+                    _default_msg = (
+                        f"يعطيك ألف عافية يا {_m_disp}! 👏\n\n"
+                        f"حبيت أشكرك بشكل خاص على سرعتك العالية في الرد والالتزام بالـ SLA{_highlight_txt} "
+                        f"خلال الفترة ({_d_from_str} إلى {_d_to_str}). {_closing_prompt}"
+                    )
                 elif "جودة العمل" in _preset_kind:
-                    _default_msg = f"عاش يا {_sel_m['display_name']}! 🎯\n\nشكراً على دقتك العالية والتزامك بأعلى معايير الجودة في مراجعة وتقفيل الطلبات خلال الفترة ({d_from} إلى {d_to}). مجهودك محل تقدير كبير."
-                elif "الإنتاجية" in _preset_kind:
-                    _default_msg = f"ألف شكر يا {_sel_m['display_name']} على مجهودك وحماسك المستمر! 🚀\n\nأداؤك وإنتاجيتك خلال الفترة ({d_from} إلى {d_to}) نموذج ممتاز للتيم كله. ربنا يبارك في مجهودك ودايماً للأفضل."
+                    _default_msg = (
+                        f"عاش يا {_m_disp}! 🎯\n\n"
+                        f"شكراً على دقتك العالية والتزامك بأعلى معايير الجودة{_highlight_txt} في مراجعة وتقفيل الطلبات "
+                        f"خلال الفترة ({_d_from_str} إلى {_d_to_str}). {_closing_prompt}"
+                    )
+                elif "إنتاجية عالية" in _preset_kind:
+                    _default_msg = (
+                        f"ألف شكر يا {_m_disp} على مجهودك وحماسك المستمر! 🚀\n\n"
+                        f"أداؤك وإنتاجيتك{_highlight_txt} خلال الفترة ({_d_from_str} إلى {_d_to_str}) نموذج ممتاز للتيم كله. "
+                        f"{_closing_prompt}"
+                    )
+                elif "أثر مباشر" in _preset_kind:
+                    _default_msg = (
+                        f"تسلم إيدك يا {_m_disp}! 🤝\n\n"
+                        f"وجودك وتأثيرك في الشغل{_highlight_txt} خلال الفترة ({_d_from_str} إلى {_d_to_str}) ساعدوا التيم يخفف الضغط "
+                        f"ويحافظ على انسيابية المتابعة. {_closing_prompt}"
+                    )
+                elif "دفعة تقدير" in _preset_kind:
+                    _default_msg = (
+                        f"تحية كبيرة ليك يا {_m_disp}! 🌱\n\n"
+                        f"حبيت أقولك إن مجهودك والتزامك{_highlight_txt} خلال الفترة ({_d_from_str} إلى {_d_to_str}) محل تقدير كبير عندي. "
+                        f"{_closing_prompt}"
+                    )
                 else:
-                    _default_msg = f"أهلاً يا {_sel_m['display_name']}،\n\nحبيت أشكرك على مجهودك المتميز في الفترة ({d_from} إلى {d_to})."
+                    _default_msg = (
+                        f"أهلاً يا {_m_disp}،\n\n"
+                        f"حبيت أشكرك على مجهودك المتميز{_highlight_txt} في الفترة ({_d_from_str} إلى {_d_to_str}). {_closing_prompt}"
+                    )
 
-                _kudos_subj = st.text_input("عنوان الإيميل", value=_default_subj, key="mot_kudos_subj")
-                _kudos_body = st.text_area("نص رسالة الشكر", value=_default_msg, height=160, key="mot_kudos_body")
-                _include_my_stats = st.checkbox("إرفاق ملخص أرقامي في الفترة المحددة داخل الإيميل", value=bool(_m_stats_line), key="mot_inc_stats")
+                _state_sig = f"{_m_key_id}|{_preset_kind}|{_closing_prompt}|{_d_from_str}|{_d_to_str}|{_m_stats_line}"
+                if st.session_state.get("_last_kudos_sig") != _state_sig:
+                    st.session_state["_last_kudos_sig"] = _state_sig
+                    st.session_state["mot_kudos_subj"] = _default_subj
+                    st.session_state["mot_kudos_body"] = _default_msg
+
+                _kudos_subj = st.text_input("عنوان الإيميل", key="mot_kudos_subj")
+                _kudos_body = st.text_area("نص رسالة الشكر", height=150, key="mot_kudos_body")
+                _include_my_stats = st.checkbox("إرفاق ملخص أرقامي في الفترة المحددة داخل الإيميل", value=bool(_m_stats_dict), key="mot_inc_stats")
 
                 _stats_box_html = ""
-                if _include_my_stats and _m_stats_line:
+                if _include_my_stats and _m_stats_dict:
+                    _chips_html = "".join(
+                        f'<div style="background:#ffffff; border:1px solid #dbeafe; border-radius:10px; padding:8px 12px; min-width:105px; flex:1; text-align:center;">'
+                        f'<div style="font-size:11px; color:#64748b; font-weight:700; margin-bottom:2px;">{html.escape(k)}</div>'
+                        f'<div style="font-size:14px; color:#0f172a; font-weight:800;" dir="ltr">{html.escape(v)}</div>'
+                        f'</div>'
+                        for k, v in _m_stats_dict.items()
+                    )
                     _stats_box_html = (
-                        '<div style="background:#f1f5f9; border-left:4px solid #2563eb; padding:12px 16px; '
-                        'border-radius:8px; margin:14px 0; font-size:13px; color:#0f172a;">'
-                        f'<b>📊 ملخص أدائك ({d_from} → {d_to}):</b><br>{html.escape(_m_stats_line)}'
-                        '</div>'
+                        f'<div style="background:linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%); '
+                        f'border:1px solid #bfdbfe; border-right:4px solid #2563eb; border-radius:12px; '
+                        f'padding:14px 16px; margin:16px 0;">'
+                        f'<div style="font-size:13px; font-weight:800; color:#1e3a8a; margin-bottom:10px;">'
+                        f'📊 ملخص أدائك (<span dir="ltr">{html.escape(_d_from_str)}</span> ← <span dir="ltr">{html.escape(_d_to_str)}</span>)'
+                        f'</div>'
+                        f'<div style="display:flex; flex-wrap:wrap; gap:8px;">{_chips_html}</div>'
+                        f'</div>'
                     )
 
                 _kudos_html = (
-                    '<div style="font-family: Arial, sans-serif; line-height: 1.7; color: #1e293b; '
-                    'max-width: 620px; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">'
-                    '<h3 style="margin-top:0; color:#2563eb;">🌟 رسالة شكر وتقدير</h3>'
-                    f'<p style="white-space: pre-line; margin: 12px 0;">{html.escape(_kudos_body)}</p>'
-                    f'{_stats_box_html}'
-                    '<p style="margin-top:18px; margin-bottom:0; color:#475569;">مع خالص التقدير،<br>'
-                    f'<b>{html.escape(_admin_sender_name)}</b></p>'
+                    '<!DOCTYPE html><html><head><meta charset="utf-8">'
+                    '<style>@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap");'
+                    'body{margin:0;padding:8px;background:transparent;font-family:"Cairo",Tahoma,Arial,sans-serif;}</style></head><body>'
+                    '<div dir="rtl" style="text-align:right; line-height:1.8; color:#1e293b; max-width:660px; margin:0 auto; '
+                    'border:1px solid #e2e8f0; border-radius:16px; background:#ffffff; overflow:hidden; '
+                    'box-shadow:0 4px 14px rgba(15,23,42,0.06);">'
+                    '<div style="background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 60%,#0ea5e9 100%); '
+                    'padding:14px 20px; color:#ffffff; display:flex; align-items:center; justify-content:space-between;">'
+                    '<span style="font-size:16px; font-weight:800;">🌟 رسالة شكر وتقدير</span>'
+                    f'<span style="font-size:12px; background:rgba(255,255,255,0.18); padding:3px 10px; border-radius:999px;" dir="ltr">{html.escape(_d_from_str)} → {html.escape(_d_to_str)}</span>'
                     '</div>'
+                    '<div style="padding:20px 22px;">'
+                    f'<p style="white-space:pre-line; margin:0 0 10px 0; font-size:14.5px; color:#1e293b;">{html.escape(_kudos_body)}</p>'
+                    f'{_stats_box_html}'
+                    '<div style="margin-top:16px; padding-top:12px; border-top:1px dashed #cbd5e1; color:#475569; font-size:13.5px;">'
+                    'مع خالص التقدير،<br>'
+                    f'<b style="color:#0f172a; font-size:14px;">{html.escape(_admin_sender_name)}</b>'
+                    '</div>'
+                    '</div>'
+                    '</div></body></html>'
                 )
 
+                _kudos_preview_h = 430 if _stats_box_html else 300
                 st.markdown("##### 👀 معاينة الإيميل")
-                st.components.v1.html(_kudos_html, height=340, scrolling=False)
+                st.components.v1.html(_kudos_html, height=_kudos_preview_h, scrolling=False)
 
                 _kc1, _kc2 = st.columns(2)
                 with _kc1:
@@ -3733,43 +3830,102 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
                 _top3_names = sc.head(3)["Expert"].tolist()
             _top3_txt = "، ".join(_top3_names) if _top3_names else "الأوائل في الترتيب"
 
-            _daily_subj = st.text_input("عنوان الإيميل اليومي التحفيزي", value=f"📣 ملخص وتحفيز التيم اليومي ({caption_text})", key="mot_daily_subj")
-            _daily_note = st.text_area(
-                "رسالة التحفيز / تركيز اليوم",
-                value=f"صباح الخير / مساء الخير يا أبطال! 🌟\n\nتحية كبيرة لكل واحد في التيم على مجهوده خلال الفترة ({caption_text}).\nأبرز المراكز المتقدمة حالياً: {_top3_txt}.\nخلونا نكمل بنفس الروح العالية والتركيز على سرعة الرد (AFR) ودقة الجودة اليوم.",
-                height=140,
-                key="mot_daily_note"
+            _tot_d = total if "total" in locals() else 0
+            _avg_d = curr_avg_per_day if "curr_avg_per_day" in locals() else 0.0
+            _afr_d = fmt_m(curr_afr_val) if "curr_afr_val" in locals() else "00:00:00"
+            _tat_d = fmt_m(curr_tat_val) if "curr_tat_val" in locals() else "00:00:00"
+
+            _team_theme = st.selectbox(
+                "فكرة / زاوية إيميل الفريق",
+                [
+                    "🎯 تركيز اليوم الواحد (One Focus Theme)",
+                    "👏 تقدير روح الفريق وأبطال الفترات المزدحمة",
+                    "📈 تطور الفريق ومؤشرات الأداء للفترة",
+                    "💬 سؤال سريع لتسهيل الشغل اليوم"
+                ],
+                key="mot_team_theme"
             )
+
+            _default_d_subj = f"📣 نبض التيم وتركيز اليوم ({caption_text})"
+            if "تركيز اليوم الواحد" in _team_theme:
+                _default_d_note = (
+                    f"صباح الخير / مساء الخير يا أبطال! 🌟\n\n"
+                    f"تحية كبيرة لكل واحد في التيم على مجهوده خلال الفترة ({caption_text}).\n"
+                    f"تركيزنا النهاردة بسيط وواضح: الحفاظ على سرعة الرد (AFR حالياً {_afr_d}) وتقفيل الحالات بدقة من أول مرة، "
+                    f"مع تقدير خاص للمراكز المتقدمة حالياً: {_top3_txt}."
+                )
+            elif "تقدير روح الفريق" in _team_theme:
+                _default_d_note = (
+                    f"يعطيكم ألف عافية يا أبطال! 👏\n\n"
+                    f"أكتر حاجة بتميزنا في الفترة ({caption_text}) هي روح التعاون وقت الضغط وتغطية بعضنا في الشيفتات.\n"
+                    f"أبرز المراكز المتقدمة حالياً: {_top3_txt}. خلونا نكمل بنفس الروح الإيجابية والتكاتف."
+                )
+            elif "تطور الفريق" in _team_theme:
+                _default_d_note = (
+                    f"مساء الخير / صباح الخير يا تيم! 📈\n\n"
+                    f"ملخص شغلنا خلال الفترة ({caption_text}): إجمالي {_tot_d:,} تيكت بمتوسط {_avg_d:.1f} يومياً، "
+                    f"ومؤشرات AFR ({_afr_d}) وTAT ({_tat_d}).\n"
+                    f"أبرز المتقدمين في الترتيب حالياً: {_top3_txt}. خطوة ورا خطوة بنعلي المستوى أكتر."
+                )
+            else:
+                _default_d_note = (
+                    f"أهلاً يا أبطال! 💬\n\n"
+                    f"شكراً لمجهودكم المستمر خلال الفترة ({caption_text}) وأداء المراكز المتقدمة حالياً: {_top3_txt}.\n"
+                    f"لو في أي نقطة عطلتكم أو أي فكرة تسهل الشغل النهاردة، شاركوني بيها عشان نظبطها سوا."
+                )
+
+            _daily_sig = f"{_team_theme}|{caption_text}|{_top3_txt}|{_tot_d}|{_avg_d:.1f}|{_afr_d}|{_tat_d}"
+            if st.session_state.get("_last_daily_sig") != _daily_sig:
+                st.session_state["_last_daily_sig"] = _daily_sig
+                st.session_state["mot_daily_subj"] = _default_d_subj
+                st.session_state["mot_daily_note"] = _default_d_note
+
+            _daily_subj = st.text_input("عنوان الإيميل اليومي التحفيزي", key="mot_daily_subj")
+            _daily_note = st.text_area("رسالة التحفيز / تركيز اليوم", height=145, key="mot_daily_note")
 
             _tot_d = total if "total" in locals() else 0
             _avg_d = curr_avg_per_day if "curr_avg_per_day" in locals() else 0.0
             _afr_d = fmt_m(curr_afr_val) if "curr_afr_val" in locals() else "00:00:00"
             _tat_d = fmt_m(curr_tat_val) if "curr_tat_val" in locals() else "00:00:00"
 
-            _daily_html = f"""
-            <div style="font-family: Arial, sans-serif; line-height: 1.7; color: #1e293b; max-width: 650px; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
-                <h3 style="margin-top:0; color:#1d4ed8;">📣 ملخص وتحفيز التيم اليومي</h3>
-                <p style="white-space: pre-line; margin: 12px 0;">{html.escape(_daily_note)}</p>
-                <table style="width:100%; border-collapse:collapse; margin:16px 0; font-size:13px; text-align:center;">
-                    <tr style="background:#f8fafc; border-bottom:2px solid #cbd5e1;">
-                        <th style="padding:8px;">Tickets Count</th>
-                        <th style="padding:8px;">Avg / Day</th>
-                        <th style="padding:8px;">Avg AFR</th>
-                        <th style="padding:8px;">Avg TAT</th>
-                    </tr>
-                    <tr>
-                        <td style="padding:10px; font-weight:bold;">{_tot_d:,}</td>
-                        <td style="padding:10px; font-weight:bold; color:#2563eb;">{_avg_d:.1f}</td>
-                        <td style="padding:10px; font-weight:bold; color:#059669;">{_afr_d}</td>
-                        <td style="padding:10px; font-weight:bold; color:#d97706;">{_tat_d}</td>
-                    </tr>
-                </table>
-                <p style="margin-top:16px; margin-bottom:0; color:#475569;">بالتوفيق للجميع،<br><b>{html.escape(_admin_sender_name)}</b></p>
-            </div>
-            """
+            _daily_html = (
+                '<!DOCTYPE html><html><head><meta charset="utf-8">'
+                '<style>@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap");'
+                'body{margin:0;padding:8px;background:transparent;font-family:"Cairo",Tahoma,Arial,sans-serif;}</style></head><body>'
+                '<div dir="rtl" style="text-align:right; line-height:1.8; color:#1e293b; max-width:660px; margin:0 auto; '
+                'border:1px solid #e2e8f0; border-radius:16px; background:#ffffff; overflow:hidden; '
+                'box-shadow:0 4px 14px rgba(15,23,42,0.06);">'
+                '<div style="background:linear-gradient(135deg,#1e3a8a 0%,#1d4ed8 60%,#2563eb 100%); '
+                'padding:14px 20px; color:#ffffff; display:flex; align-items:center; justify-content:space-between;">'
+                '<span style="font-size:16px; font-weight:800;">📣 ملخص وتحفيز التيم اليومي</span>'
+                f'<span style="font-size:12px; background:rgba(255,255,255,0.18); padding:3px 10px; border-radius:999px;" dir="ltr">{html.escape(str(caption_text))}</span>'
+                '</div>'
+                '<div style="padding:20px 22px;">'
+                f'<p style="white-space:pre-line; margin:0 0 14px 0; font-size:14.5px; color:#1e293b;">{html.escape(_daily_note)}</p>'
+                '<table dir="ltr" style="width:100%; border-collapse:separate; border-spacing:8px 0; margin:14px 0; font-size:13px; text-align:center;">'
+                '<tr>'
+                '<th style="background:#f8fafc; color:#475569; padding:8px; border-radius:8px 8px 0 0; border:1px solid #e2e8f0;">Tickets Count</th>'
+                '<th style="background:#f8fafc; color:#475569; padding:8px; border-radius:8px 8px 0 0; border:1px solid #e2e8f0;">Avg / Day</th>'
+                '<th style="background:#f8fafc; color:#475569; padding:8px; border-radius:8px 8px 0 0; border:1px solid #e2e8f0;">Avg AFR</th>'
+                '<th style="background:#f8fafc; color:#475569; padding:8px; border-radius:8px 8px 0 0; border:1px solid #e2e8f0;">Avg TAT</th>'
+                '</tr>'
+                '<tr>'
+                f'<td style="background:#ffffff; padding:10px; font-weight:800; font-size:14px; color:#0f172a; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 8px 8px;">{_tot_d:,}</td>'
+                f'<td style="background:#ffffff; padding:10px; font-weight:800; font-size:14px; color:#2563eb; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 8px 8px;">{_avg_d:.1f}</td>'
+                f'<td style="background:#ffffff; padding:10px; font-weight:800; font-size:14px; color:#059669; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 8px 8px;">{_afr_d}</td>'
+                f'<td style="background:#ffffff; padding:10px; font-weight:800; font-size:14px; color:#d97706; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 8px 8px;">{_tat_d}</td>'
+                '</tr>'
+                '</table>'
+                '<div style="margin-top:16px; padding-top:12px; border-top:1px dashed #cbd5e1; color:#475569; font-size:13.5px;">'
+                'بالتوفيق للجميع،<br>'
+                f'<b style="color:#0f172a; font-size:14px;">{html.escape(_admin_sender_name)}</b>'
+                '</div>'
+                '</div>'
+                '</div></body></html>'
+            )
 
             st.markdown("##### 👀 معاينة الإيميل اليومي")
-            st.components.v1.html(_daily_html, height=340, scrolling=False)
+            st.components.v1.html(_daily_html, height=400, scrolling=False)
 
             _dc1, _dc2 = st.columns(2)
             with _dc1:
