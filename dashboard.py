@@ -3696,23 +3696,26 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
 
                 _stats_box_html = ""
                 if _include_my_stats and _m_stats_line:
-                    _stats_box_html = f"""
-                    <div style="background:#f1f5f9; border-left:4px solid #2563eb; padding:12px 16px; border-radius:8px; margin:14px 0; font-size:13px; color:#0f172a;">
-                        <b>📊 ملخص أدائك ({d_from} → {d_to}):</b><br>{html.escape(_m_stats_line)}
-                    </div>
-                    """
+                    _stats_box_html = (
+                        '<div style="background:#f1f5f9; border-left:4px solid #2563eb; padding:12px 16px; '
+                        'border-radius:8px; margin:14px 0; font-size:13px; color:#0f172a;">'
+                        f'<b>📊 ملخص أدائك ({d_from} → {d_to}):</b><br>{html.escape(_m_stats_line)}'
+                        '</div>'
+                    )
 
-                _kudos_html = f"""
-                <div style="font-family: Arial, sans-serif; line-height: 1.7; color: #1e293b; max-width: 620px; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
-                    <h3 style="margin-top:0; color:#2563eb;">🌟 رسالة شكر وتقدير</h3>
-                    <p style="white-space: pre-line; margin: 12px 0;">{html.escape(_kudos_body)}</p>
-                    {_stats_box_html}
-                    <p style="margin-top:18px; margin-bottom:0; color:#475569;">مع خالص التقدير،<br><b>{html.escape(_admin_sender_name)}</b></p>
-                </div>
-                """
+                _kudos_html = (
+                    '<div style="font-family: Arial, sans-serif; line-height: 1.7; color: #1e293b; '
+                    'max-width: 620px; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">'
+                    '<h3 style="margin-top:0; color:#2563eb;">🌟 رسالة شكر وتقدير</h3>'
+                    f'<p style="white-space: pre-line; margin: 12px 0;">{html.escape(_kudos_body)}</p>'
+                    f'{_stats_box_html}'
+                    '<p style="margin-top:18px; margin-bottom:0; color:#475569;">مع خالص التقدير،<br>'
+                    f'<b>{html.escape(_admin_sender_name)}</b></p>'
+                    '</div>'
+                )
 
                 st.markdown("##### 👀 معاينة الإيميل")
-                st.markdown(_kudos_html, unsafe_allow_html=True)
+                st.components.v1.html(_kudos_html, height=340, scrolling=False)
 
                 _kc1, _kc2 = st.columns(2)
                 with _kc1:
@@ -3778,7 +3781,7 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
             """
 
             st.markdown("##### 👀 معاينة الإيميل اليومي")
-            st.markdown(_daily_html, unsafe_allow_html=True)
+            st.components.v1.html(_daily_html, height=340, scrolling=False)
 
             _dc1, _dc2 = st.columns(2)
             with _dc1:
