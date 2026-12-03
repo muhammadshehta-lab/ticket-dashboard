@@ -679,14 +679,14 @@ AGENT_ALIASES = {
 EXCLUSION_LIST = ['off', 'اوف', 'أوف', 'راحة', 'annual', 'v', 'a', 'vacation', 'casual', 'عارضة', 'عارضه', 'عارضة علي الحساب', 'resign', 'استقالة', 'مستقيل', 'sick', 'مرضي', 'مرضى', 'غياب', 'أجازة حج', 'اجازة حج', 'حالة وفاة', 'انقطاع', 'nan', 'none', '']
 
 from decimal import Decimal, ROUND_HALF_UP
-EXCESS_ACH_WEIGHT = 10.0   # نقاط ترتيب لكل 1% تحقيق فوق 100% (0 = إيقاف)
 
 def _egp(v):
     return f"{int(Decimal(str(round(float(v), 6))).quantize(Decimal('1'), rounding=ROUND_HALF_UP)):,} EGP"
 
-def _rank_points(inc, ach, excess_w=None):
-    w = EXCESS_ACH_WEIGHT if excess_w is None else float(excess_w)
-    return round(float(inc) + w * max(0.0, float(ach) - 100.0), 4)
+def _calc_incentive(ach_pct, qual_pct):
+    q_clamped = min(100.0, max(0.0, float(qual_pct)))
+    a_clamped = max(0.0, float(ach_pct))
+    return round(min(2500.0 * (a_clamped / 100.0), 2500.0) + (600.0 * (q_clamped / 100.0)), 4)
 
 def normalize_expert_name(name):
     if pd.notna(name): name = re.sub(r'^\d+\s*-\s*', '', str(name).strip())
@@ -1801,7 +1801,6 @@ run_overrides = _load_store().get("overrides", {})
 global_settings = run_overrides.get("GLOBAL_SETTINGS", {})
 global_target = float(global_settings.get("GLOBAL_TARGET", 0))
 global_sla_afr = float(global_settings.get("SLA_AFR", 15.0))
-global_excess_ach_weight = float(global_settings.get("EXCESS_ACH_WEIGHT", EXCESS_ACH_WEIGHT))
 
 def resolve_effective_target(d_start, d_end, overrides_store, fallback_global_target):
     """Resolves daily target across [d_start, d_end] using saved period targets if present,
@@ -2024,8 +2023,8 @@ def compute_period_avg_metrics(df_tickets, df_q_all, df_b_all, roster_df, out_re
             cpd = month_cpds[el]
             base_ach = (cpd / m_target * 100.0) if m_target > 0 else ((cpd / m_mean_cpd * 100.0) if m_mean_cpd > 0 else 0.0)
             ach_m = base_ach + float(m_b_qty.get(el, 0.0))
-            qual_m = 100.0 - float(m_q_ded.get(el, 0.0)) + float(m_b_qual.get(el, 0.0))
-            inc_m = min(2500.0 * (ach_m / 100.0), 2500.0) + (600.0 * (qual_m / 100.0))
+            qual_m = min(100.0, max(0.0, 100.0 - float(m_q_ded.get(el, 0.0)) + float(m_b_qual.get(el, 0.0))))
+            inc_m = _calc_incentive(ach_m, qual_m)
 
             ach_lists[el].append(ach_m)
             qual_lists[el].append(qual_m)
@@ -2757,32 +2756,27 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                 df_roster, df_out_req, run_overrides, d_from, d_to, effective_target
             )
             if _is_multi_mg:
-                sc_g["_ach_num_g"] = sc_g["Expert"].apply(lambda x: float(_avg_ag_map.get(str(x).strip().lower(), float(get_ach_g(sc_g.loc[sc_g["Expert"] == x, "Cases/Day"].iloc[0])))))
-                sc_g["_qual_num_g"] = sc_g["Expert"].apply(lambda x: float(_avg_qg_map.get(str(x).strip().lower(), 100.0 - float(expert_quality_deductions.get(str(x).strip().lower(), 0.0)) + float(expert_bonus_qual.get(str(x).strip().lower(), 0.0)))))
-                sc_g["_inc_num_g"] = sc_g["Expert"].apply(lambda x: float(_avg_ig_map.get(str(x).strip().lower(), 0.0)))
+                sc_g["_ach_num_g"] = sc_g["Expert"].apply(lambda x: round(max(0.0, float(_avg_ag_map.get(str(x).strip().lower(), float(get_ach_g(sc_g.loc[sc_g["Expert"] == x, "Cases/Day"].iloc[0]))))), 1))
+                sc_g["_qual_num_g"] = sc_g["Expert"].apply(lambda x: round(min(100.0, max(0.0, float(_avg_qg_map.get(str(x).strip().lower(), 100.0 - float(expert_quality_deductions.get(str(x).strip().lower(), 0.0)) + float(expert_bonus_qual.get(str(x).strip().lower(), 0.0)))))), 1))
             else:
-                sc_g["_ach_num_g"] = sc_g["Cases/Day"].apply(get_ach_g).astype(float) + sc_g["Qty Bonus"]
-                sc_g["_qual_num_g"] = 100.0 - sc_g["Expert"].apply(lambda x: float(expert_quality_deductions.get(str(x).strip().lower(), 0.0))) + sc_g["Qual Bonus"]
-                sc_g["_inc_num_g"] = sc_g.apply(
-                    lambda row: min(2500.0 * (float(row["_ach_num_g"]) / 100.0), 2500.0) + (600.0 * (float(row["_qual_num_g"]) / 100.0)),
-                    axis=1
-                )
+                sc_g["_ach_num_g"] = (sc_g["Cases/Day"].apply(get_ach_g).astype(float) + sc_g["Qty Bonus"]).clip(lower=0.0).round(1)
+                sc_g["_qual_num_g"] = (100.0 - sc_g["Expert"].apply(lambda x: float(expert_quality_deductions.get(str(x).strip().lower(), 0.0))) + sc_g["Qual Bonus"]).clip(lower=0.0, upper=100.0).round(1)
+            sc_g["_inc_num_g"] = sc_g.apply(lambda row: _calc_incentive(row["_ach_num_g"], row["_qual_num_g"]), axis=1)
             sc_g["% Achievement from Target"] = sc_g["_ach_num_g"].apply(lambda v: f"{float(v):.1f}%")
             sc_g["Service Quality"] = sc_g["_qual_num_g"].apply(lambda v: f"{float(v):.1f}%")
             sc_g["Prospected Incentive"] = sc_g["_inc_num_g"].apply(_egp)
-            sc_g["_rp_g"] = sc_g.apply(lambda r: _rank_points(r["_inc_num_g"], r["_ach_num_g"], global_excess_ach_weight), axis=1)
             
             sc_g["_sort_cpd"] = pd.to_numeric(sc_g["Cases/Day"], errors="coerce").fillna(0.0)
             sc_g["_sort_tix"] = pd.to_numeric(sc_g["Tickets Count"], errors="coerce").fillna(0).astype(int)
             sc_g["_sort_roster_ord"] = sc_g["Expert"].apply(lambda x: _official_rank_idx_g.get(str(x).strip().lower(), 999))
             sc_g.sort_values(
-                by=["_rp_g", "_inc_num_g", "_ach_num_g", "_qual_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
-                ascending=[False, False, False, False, False, False, True, True],
+                by=["_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
+                ascending=[False, False, False, False, False, True, True],
                 kind="mergesort",
                 inplace=True,
             )
             sc_g.insert(0, "Rank", [str(i) for i in range(1, len(sc_g) + 1)])
-            sc_g.drop(columns=["_rp_g", "_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True, errors="ignore")
+            sc_g.drop(columns=["_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True, errors="ignore")
             
             cols_order = ["Rank"] + [c for c in sc_g.columns if c != "Rank"]
             sc_g = sc_g[cols_order]
@@ -3180,42 +3174,36 @@ if "👥 Team Performance & KPIs" in tabs_list:
             df_roster, df_out_req, run_overrides, d_from, d_to, effective_target
         )
         if _is_multi_m:
-            sc["_ach_num"] = sc["Expert"].apply(lambda x: float(_avg_a_map.get(str(x).strip().lower(), float(get_ach(sc.loc[sc["Expert"] == x, "Cases/Day"].iloc[0])))))
-            sc["_qual_num"] = sc["Expert"].apply(lambda x: float(_avg_q_map.get(str(x).strip().lower(), 100.0 - float(expert_quality_deductions.get(str(x).strip().lower(), 0.0)) + float(expert_bonus_qual.get(str(x).strip().lower(), 0.0)))))
-            sc["_inc_num"] = sc["Expert"].apply(lambda x: float(_avg_i_map.get(str(x).strip().lower(), 0.0)))
+            sc["_ach_num"] = sc["Expert"].apply(lambda x: round(max(0.0, float(_avg_a_map.get(str(x).strip().lower(), float(get_ach(sc.loc[sc["Expert"] == x, "Cases/Day"].iloc[0]))))), 1))
+            sc["_qual_num"] = sc["Expert"].apply(lambda x: round(min(100.0, max(0.0, float(_avg_q_map.get(str(x).strip().lower(), 100.0 - float(expert_quality_deductions.get(str(x).strip().lower(), 0.0)) + float(expert_bonus_qual.get(str(x).strip().lower(), 0.0)))))), 1))
         else:
-            sc["_ach_num"] = sc["Cases/Day"].apply(get_ach).astype(float) + sc["Qty Bonus"]
-            sc["_qual_num"] = 100.0 - sc["Expert"].apply(lambda x: float(expert_quality_deductions.get(str(x).strip().lower(), 0.0))) + sc["Qual Bonus"]
-            sc["_inc_num"] = sc.apply(
-                lambda row: min(2500.0 * (float(row["_ach_num"]) / 100.0), 2500.0) + (600.0 * (float(row["_qual_num"]) / 100.0)),
-                axis=1
-            )
+            sc["_ach_num"] = (sc["Cases/Day"].apply(get_ach).astype(float) + sc["Qty Bonus"]).clip(lower=0.0).round(1)
+            sc["_qual_num"] = (100.0 - sc["Expert"].apply(lambda x: float(expert_quality_deductions.get(str(x).strip().lower(), 0.0))) + sc["Qual Bonus"]).clip(lower=0.0, upper=100.0).round(1)
+        sc["_inc_num"] = sc.apply(lambda row: _calc_incentive(row["_ach_num"], row["_qual_num"]), axis=1)
+        _team_inc_mean_val = float(sc["_inc_num"].mean()) if not sc.empty else 0.0
         sc["% Achievement from Target"] = sc["_ach_num"].apply(lambda v: f"{float(v):.1f}%")
         sc["Service Quality"] = sc["_qual_num"].apply(lambda v: f"{float(v):.1f}%")
-        _team_inc_mean_val = float(sc["_inc_num"].mean()) if not sc.empty else 0.0
         sc["Prospected Incentive"] = sc["_inc_num"].apply(_egp)
-        sc["_rp"] = sc.apply(lambda r: _rank_points(r["_inc_num"], r["_ach_num"], global_excess_ach_weight), axis=1)
 
         # ── DETERMINISTIC SMART RANKING SYSTEM ──
         # Priority:
-        # 1) Rank Points (_rp = _inc_num + EXCESS_ACH_WEIGHT * max(0, _ach_num - 100)) descending
-        # 2) Prospected Incentive (_inc_num) descending
-        # 3) Count Achievement (_ach_num) descending
-        # 4) Service Quality (_qual_num) descending
-        # 5) Cases/Day, Tickets Count descending, AFR ascending, deterministic roster tie-breaker
+        # 1) Prospected Incentive (_inc_num) descending (Full 3,100 EGP = 600 Quality [100%] + 2,500 Count [>=100%])
+        # 2) Service Quality (_qual_num) descending
+        # 3) Count Achievement (_ach_num) descending (Among 100% Quality & >=100% Achievement, highest % Achievement wins!)
+        # 4) Cases/Day, Tickets Count descending, AFR ascending, deterministic roster tie-breaker
         if not sc.empty:
             sc["_sort_cpd"] = pd.to_numeric(sc["Cases/Day"], errors="coerce").fillna(0.0)
             sc["_sort_tix"] = pd.to_numeric(sc["Tickets Count"], errors="coerce").fillna(0).astype(int)
             sc["_sort_afr"] = pd.to_numeric(sc["_AFR_val"], errors="coerce").fillna(999999.0)
             sc["_sort_roster_ord"] = sc["Expert"].apply(lambda x: _official_rank_idx.get(str(x).strip().lower(), 999))
             sc.sort_values(
-                by=["_rp", "_inc_num", "_ach_num", "_qual_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
-                ascending=[False, False, False, False, False, False, True, True, True],
+                by=["_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
+                ascending=[False, False, False, False, False, True, True, True],
                 kind="mergesort",
                 inplace=True,
             )
             sc.insert(0, "Rank", [str(i) for i in range(1, len(sc) + 1)])
-            sc.drop(columns=["_rp", "_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True)
+            sc.drop(columns=["_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True)
         else: sc.insert(0, "Rank", [])
             
         cols_sc = ["Rank"] + [col for col in sc.columns if col != "Rank"]
@@ -3632,15 +3620,13 @@ if "✏️ Manual Overrides" in tabs_list:
     with tabs[tabs_list.index("✏️ Manual Overrides")]:
         st.markdown("### 🎯 Global Targets & SLAs")
         with st.form("global_target_form"):
-            c1, c2, c3 = st.columns(3)
+            c1, c2 = st.columns(2)
             with c1: new_target = st.number_input("Daily Target (Cases/Day)", value=int(global_target), step=1, min_value=0)
             with c2: new_sla = st.number_input("SLA Target for AFR (Minutes)", value=float(global_sla_afr), step=1.0, min_value=1.0)
-            with c3: new_excess_w = st.number_input("Excess Ach Rank Weight (>100%)", value=float(global_excess_ach_weight), step=1.0, min_value=0.0, help="نقاط ترتيب إضافية لكل 1% تحقيق فوق 100% دون تغيير قيمة الـ Incentive المعروض (10 افتراضي، 0 = إيقاف).")
             if st.form_submit_button("💾 Save Global Parameters", use_container_width=True):
                 if "GLOBAL_SETTINGS" not in overrides(): overrides()["GLOBAL_SETTINGS"] = {}
                 overrides()["GLOBAL_SETTINGS"]["GLOBAL_TARGET"] = new_target
                 overrides()["GLOBAL_SETTINGS"]["SLA_AFR"] = new_sla
-                overrides()["GLOBAL_SETTINGS"]["EXCESS_ACH_WEIGHT"] = new_excess_w
                 _save_store(); st.success("✅ Saved Successfully!"); st.rerun()
 
         st.divider()
