@@ -66,11 +66,8 @@ def _save_store():
             ws = client.open("AlDawaa Tickets Data").worksheet("System_State")
             ws.update_acell('A1', json.dumps(st.session_state.store))
             _load_store_cached.clear()
-    except Exception as e:
-        print(f"Store save error: {e}")
-
-def _hash(pw: str) -> str:
-    return hashlib.sha256(pw.encode()).hexdigest()
+    except Exception as e: print(f"Store save error: {e}")
+def _hash(pw: str) -> str: return hashlib.sha256(pw.encode()).hexdigest()
 
 def format_sheet_date_val(val):
     s = str(val).strip()
@@ -89,12 +86,9 @@ def parse_drive_link(raw_url):
     if "drive.google.com" in raw_url:
         try:
             match = re.search(r'/d/([a-zA-Z0-9_-]+)', raw_url)
-            if not match:
-                match = re.search(r'id=([a-zA-Z0-9_-]+)', raw_url)
-            if match:
-                return f"https://drive.google.com/thumbnail?id={match.group(1)}&sz=w500"
-        except Exception:
-            return raw_url
+            if not match: match = re.search(r'id=([a-zA-Z0-9_-]+)', raw_url)
+            if match: return f"https://drive.google.com/thumbnail?id={match.group(1)}&sz=w500"
+        except: return raw_url
     return raw_url
 
 # ══════════════════════════════════════════════════════════════════════════════════
@@ -108,11 +102,10 @@ def update_sheet_password(uname: str, new_pass: str):
             client = gspread.authorize(creds)
             ws = client.open("AlDawaa Tickets Data").worksheet("Users")
             cell = ws.find(str(uname), in_column=1)
-            if cell:
+            if cell: 
                 hashed_pwd = hashlib.sha256(str(new_pass).encode()).hexdigest()
                 ws.update_cell(cell.row, 2, hashed_pwd)
-    except Exception as e:
-        st.error(f"Error updating password: {e}")
+    except Exception as e: st.error(f"Error updating password: {e}")
 
 def update_sheet_profile(uname: str, profile_data: dict):
     try:
@@ -130,8 +123,7 @@ def update_sheet_profile(uname: str, profile_data: dict):
                 ws.update_cell(row, 9, str(profile_data.get('join_team', '')))
                 ws.update_cell(row, 10, str(profile_data.get('bio', '')))
                 ws.update_cell(row, 12, str(profile_data.get('personal_email', '')))
-    except Exception:
-        pass
+    except Exception: pass
 
 def add_user_to_sheet(uname, pwd, role, dname, aname):
     try:
@@ -142,8 +134,7 @@ def add_user_to_sheet(uname, pwd, role, dname, aname):
             ws = client.open("AlDawaa Tickets Data").worksheet("Users")
             hashed_pwd = hashlib.sha256(str(pwd).encode()).hexdigest()
             ws.append_row([str(uname), hashed_pwd, str(role), str(dname), str(aname or ""), "", "", "", "", "", ""])
-    except Exception as e:
-        st.error(f"Error adding user: {e}")
+    except Exception as e: st.error(f"Error adding user: {e}")
 
 def delete_user_from_sheet(uname: str):
     try:
@@ -153,10 +144,8 @@ def delete_user_from_sheet(uname: str):
             client = gspread.authorize(creds)
             ws = client.open("AlDawaa Tickets Data").worksheet("Users")
             cell = ws.find(str(uname), in_column=1)
-            if cell:
-                ws.delete_rows(cell.row)
-    except Exception:
-        pass
+            if cell: ws.delete_rows(cell.row)
+    except Exception: pass
 
 def update_user_role_dname_aname_sheet(uname, role, dname, aname):
     try:
@@ -168,12 +157,10 @@ def update_user_role_dname_aname_sheet(uname, role, dname, aname):
             cell = ws.find(str(uname), in_column=1)
             if cell:
                 row = cell.row
-                if dname:
-                    ws.update_cell(row, 4, str(dname))
+                if dname: ws.update_cell(row, 4, str(dname))
                 ws.update_cell(row, 5, str(aname or ""))
                 ws.update_cell(row, 3, str(role))
-    except Exception:
-        pass
+    except Exception: pass
 
 def encode_profile_photo_b64(uploaded_file) -> str:
     img = Image.open(uploaded_file).convert("RGB")
@@ -214,8 +201,7 @@ def notify_admin_whatsapp(logged_in_user):
             msg = f"🚨 *System Login Alert*%0AUser: *{logged_in_user}*%0ATime: {time.strftime('%Y-%m-%d %H:%M:%S')}"
             url = f"https://api.callmebot.com/whatsapp.php?phone={phone}&text={msg}&apikey={api_key}"
             requests.get(url, timeout=3)
-    except Exception:
-        pass
+    except Exception: pass
 
 def send_performance_email(to_email, agent_name, html_content, date_range_str, admin_name="Team Leader"):
     try:
@@ -226,18 +212,17 @@ def send_performance_email(to_email, agent_name, html_content, date_range_str, a
             msg['Subject'] = f"📊 Your Performance Report ({date_range_str})"
             msg['From'] = f"{admin_name} <{sender_email}>"
             msg['To'] = to_email
-
+            
             msg.set_content(f"Dear {agent_name},\n\nPlease view this email in an HTML-compatible client.")
             msg.add_alternative(html_content, subtype='html')
-
+            
             with smtplib.SMTP('smtp.gmail.com', 587) as server:
                 server.starttls()
                 server.login(sender_email, sender_password)
                 server.send_message(msg)
             return True
         return False
-    except Exception:
-        return False
+    except Exception: return False
 
 def send_custom_html_email(to_email, subject_txt, html_body_txt, plain_body_txt="Please view this email in an HTML-compatible client.", admin_name="Team Leader"):
     try:
@@ -268,7 +253,7 @@ def send_approval_email(to_email, name, uid, admin_name="Team Leader"):
             msg['Subject'] = "✅ AlDawaa Dashboard Access Approved"
             msg['From'] = f"{admin_name} <{sender_email}>"
             msg['To'] = to_email
-            dashboard_url = "https://aldawaa-requests.streamlit.app"
+            dashboard_url = "https://aldawaa-requests.streamlit.app" 
             body = f"Dear {name},\n\nYour request to access the AlDawaa In-Store Requests Dashboard has been successfully approved.\n\nHere are your login credentials:\n- Username / ID: {uid}\n- Temporary Password: {uid}\n\n(Note: You will be required to set a new, secure password upon your first login).\n\nYou can access the dashboard via the link below:\n{dashboard_url}\n\nBest regards,\n{admin_name}"
             msg.set_content(body)
             with smtplib.SMTP('smtp.gmail.com', 587) as server:
@@ -277,11 +262,10 @@ def send_approval_email(to_email, name, uid, admin_name="Team Leader"):
                 server.send_message(msg)
             return True
         return False
-    except Exception:
-        return False
+    except Exception: return False
 
 # ══════════════════════════════════════════════════════════════════════════════════
-#  CSS — WORLD-CLASS EXECUTIVE SAAS DESIGN SYSTEM (LIGHT & DARK MODE)
+#  CSS  — WORLD-CLASS EXECUTIVE SAAS DESIGN SYSTEM (LIGHT & DARK MODE)
 # ══════════════════════════════════════════════════════════════════════════════════
 if "dark_mode" not in st.session_state:
     st.session_state.dark_mode = False
@@ -563,26 +547,6 @@ h4 {{ font-size: 1.02rem !important; font-weight: 700 !important; color: var(--i
 .req-pending  {{ background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.35); border-radius:10px; padding:0.85rem 1.2rem; margin-bottom:0.8rem; color:var(--ink); font-size:0.9rem; }}
 .section-card {{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:1.5rem 1.8rem; margin-bottom:1.2rem; box-shadow: var(--shadow); }}
 
-/* ── Profile Cards ── */
-.profile-card {{
-    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
-    padding: 1.4rem 1.2rem; margin-bottom: 1.2rem; text-align: center;
-    box-shadow: var(--shadow);
-}}
-.profile-img {{
-    width: 92px; height: 92px; border-radius: 50%; object-fit: cover; object-position: top;
-    border: 3px solid var(--brand); margin: 0 auto 0.8rem auto; display: block;
-}}
-.profile-name {{ font-size: 1.15rem; font-weight: 800; color: var(--ink); }}
-.profile-role {{ font-size: 0.78rem; font-weight: 700; color: var(--brand); margin: 0.25rem 0 0.85rem 0; }}
-.profile-detail {{
-    display: flex; justify-content: space-between; font-size: 0.84rem;
-    padding: 0.35rem 0; border-bottom: 1px dashed var(--line); color: var(--ink-2);
-}}
-.profile-bio {{
-    margin-top: 0.75rem; font-size: 0.85rem; font-style: italic; color: var(--muted);
-}}
-
 /* ── Dynamic Responsive Tables & Typography ── */
 html, body, .stApp, [class*="css"], button, input, select, textarea {{
     font-size: clamp(13px, 0.85vw, 15.5px);
@@ -656,7 +620,6 @@ h4 {{ font-size: clamp(0.92rem, 1.05vw, 1.05rem) !important; }}
     }}
 }}
 
-</style>
 """, unsafe_allow_html=True)
 
 _plot_tpl = "plotly_dark" if _is_dark else "plotly_white"
@@ -673,34 +636,34 @@ OFFICIAL_EXPERTS = ["Ahmed El-Kholy", "Doaa Abdalnasser Rizk Mohamed", "Ahmed Ka
 EXPERT_ID_MAP = {"Ahmed El-Kholy": "50107", "Ahmed Kadry": "50399", "Doaa Abdalnasser Rizk Mohamed": "50562", "Amr El-Sayed": "50187", "Eslam Ramadan": "50461", "Mohamed Abdelmageed": "50274", "Mohamed Khalifa": "50476", "Yahia Ali Shafei": "50114"}
 
 AGENT_ALIASES = {
-    "mohamed abdelmajid": "Mohamed Abdelmageed",
-    "mohamed el-sayed": "Mohamed Abdelmageed",
-    "محمد عبد المجيد": "Mohamed Abdelmageed",
-    "محمد السيد عبد المجيد": "Mohamed Abdelmageed",
-    "محمد السيد": "Mohamed Abdelmageed",
-    "50274": "Mohamed Abdelmageed",
-    "احمد الخولى": "Ahmed El-Kholy",
-    "أحمد الخولي": "Ahmed El-Kholy",
-    "احمد الخولي": "Ahmed El-Kholy",
-    "50107": "Ahmed El-Kholy",
-    "يحي علي شافعي": "Yahia Ali Shafei",
-    "يحيي علي شافعي": "Yahia Ali Shafei",
-    "50114": "Yahia Ali Shafei",
-    "عمرو محمد السيد": "Amr El-Sayed",
-    "50187": "Amr El-Sayed",
-    "أحمد محمد قدري": "Ahmed Kadry",
-    "احمد محمد قدري": "Ahmed Kadry",
-    "احمد قدري": "Ahmed Kadry",
-    "50399": "Ahmed Kadry",
-    "إسلام رمضان خليل": "Eslam Ramadan",
-    "أصلان رمضان خليل": "Eslam Ramadan",
-    "اسلام رمضان": "Eslam Ramadan",
-    "50461": "Eslam Ramadan",
-    "محمد خليفة جاب الله": "Mohamed Khalifa",
-    "محمد خليفه جاب الله": "Mohamed Khalifa",
-    "محمد خليفة": "Mohamed Khalifa",
-    "محمد خليفه": "Mohamed Khalifa",
-    "50476": "Mohamed Khalifa",
+    "mohamed abdelmajid": "Mohamed Abdelmageed", 
+    "mohamed el-sayed": "Mohamed Abdelmageed", 
+    "محمد عبد المجيد": "Mohamed Abdelmageed", 
+    "محمد السيد عبد المجيد": "Mohamed Abdelmageed", 
+    "محمد السيد": "Mohamed Abdelmageed", 
+    "50274": "Mohamed Abdelmageed", 
+    "احمد الخولى": "Ahmed El-Kholy", 
+    "أحمد الخولي": "Ahmed El-Kholy", 
+    "احمد الخولي": "Ahmed El-Kholy", 
+    "50107": "Ahmed El-Kholy", 
+    "يحي علي شافعي": "Yahia Ali Shafei", 
+    "يحيي علي شافعي": "Yahia Ali Shafei", 
+    "50114": "Yahia Ali Shafei", 
+    "عمرو محمد السيد": "Amr El-Sayed", 
+    "50187": "Amr El-Sayed", 
+    "أحمد محمد قدري": "Ahmed Kadry", 
+    "احمد محمد قدري": "Ahmed Kadry", 
+    "احمد قدري": "Ahmed Kadry", 
+    "50399": "Ahmed Kadry", 
+    "إسلام رمضان خليل": "Eslam Ramadan", 
+    "أصلان رمضان خليل": "Eslam Ramadan", 
+    "اسلام رمضان": "Eslam Ramadan", 
+    "50461": "Eslam Ramadan", 
+    "محمد خليفة جاب الله": "Mohamed Khalifa", 
+    "محمد خليفه جاب الله": "Mohamed Khalifa", 
+    "محمد خليفة": "Mohamed Khalifa", 
+    "محمد خليفه": "Mohamed Khalifa", 
+    "50476": "Mohamed Khalifa", 
     "doaa abdalnasser rizk mohamed": "Doaa Abdalnasser Rizk Mohamed",
     "doaa abdelnasser rizk mohamed": "Doaa Abdalnasser Rizk Mohamed",
     "doaa abdelnasser": "Doaa Abdalnasser Rizk Mohamed",
@@ -710,66 +673,51 @@ AGENT_ALIASES = {
     "دعاء عبد الناصر": "Doaa Abdalnasser Rizk Mohamed",
     "دعاء عبدالناصر": "Doaa Abdalnasser Rizk Mohamed",
     "50562": "Doaa Abdalnasser Rizk Mohamed",
-    "محمد شحته عبدالنبي مصطفي": "Muhammad Shehta",
+    "محمد شحته عبدالنبي مصطفي": "Muhammad Shehta", 
     "50228": "Muhammad Shehta"
 }
 EXCLUSION_LIST = ['off', 'اوف', 'أوف', 'راحة', 'annual', 'v', 'a', 'vacation', 'casual', 'عارضة', 'عارضه', 'عارضة علي الحساب', 'resign', 'استقالة', 'مستقيل', 'sick', 'مرضي', 'مرضى', 'غياب', 'أجازة حج', 'اجازة حج', 'حالة وفاة', 'انقطاع', 'nan', 'none', '']
 
 def normalize_expert_name(name):
-    if pd.notna(name):
-        name = re.sub(r'^\d+\s*-\s*', '', str(name).strip())
+    if pd.notna(name): name = re.sub(r'^\d+\s*-\s*', '', str(name).strip())
     n_lower = str(name).lower().strip()
-    if n_lower in AGENT_ALIASES:
-        return AGENT_ALIASES[n_lower]
+    if n_lower in AGENT_ALIASES: return AGENT_ALIASES[n_lower]
     id_to_name = {v: k for k, v in EXPERT_ID_MAP.items()}
-    if name in id_to_name:
-        return id_to_name[name]
+    if name in id_to_name: return id_to_name[name]
     return str(name).strip()
 
 def time_to_minutes(s):
-    if pd.isna(s) or str(s).strip() in ["", "nan", "none"]:
-        return np.nan
+    if pd.isna(s) or str(s).strip() in ["", "nan", "none"]: return np.nan
+    # If the value comes as a float from unformatted Google Sheets (fraction of a day)
     try:
         val = float(s)
-        return val * 1440.0
+        return val * 1440.0 # 24 hours * 60 minutes
     except ValueError:
         pass
-    try:
+    # Fallback for string format "h:mm:ss"
+    try: 
         p = str(s).strip().split(":")
         return int(p[0]) * 60 + int(p[1])
-    except Exception:
-        return np.nan
+    except: return np.nan
 
 def fmt_m(v):
-    if pd.isna(v) or v <= 0:
-        return "00:00:00"
+    if pd.isna(v) or v <= 0: return "00:00:00"
     t = int(round(v * 60))
     return f"{t // 3600:02d}:{(t % 3600) // 60:02d}:{t % 60:02d}"
 
 def assign_time_tier(m):
-    if pd.isna(m):
-        return "Unknown"
-    if m <= 5:
-        return "Under 5 Mins"
-    if m <= 10:
-        return "5-10 Mins"
-    if m <= 15:
-        return "10-15 Mins"
-    if m <= 30:
-        return "15-30 Mins"
-    if m <= 45:
-        return "30-45 Mins"
-    if m <= 60:
-        return "45-60 Mins"
+    if m <= 5: return "Under 5 Mins"
+    if m <= 10: return "5-10 Mins"
+    if m <= 15: return "10-15 Mins"
+    if m <= 30: return "15-30 Mins"
+    if m <= 45: return "30-45 Mins"
+    if m <= 60: return "45-60 Mins"
     return "Over 1 Hour"
 
 def calc_change(curr, prev):
-    if pd.isna(curr):
-        curr = 0
-    if pd.isna(prev):
-        prev = 0
-    if prev == 0:
-        return np.nan if curr > 0 else 0.0
+    if pd.isna(curr): curr = 0
+    if pd.isna(prev): prev = 0
+    if prev == 0: return np.nan if curr > 0 else 0.0
     return ((curr - prev) / prev) * 100.0
 
 def _make_sparkline_svg(values, color="#3b82f6"):
@@ -794,15 +742,11 @@ def kpi_colored(label, value, cls, change=None, inverse=False, neutral=False, ic
         if pd.isna(change):
             change_html = f'<div style="position: absolute; bottom: 8px; right: 10px; font-size: 0.76rem; padding: 2px 8px; border-radius: 12px; font-weight: 700; color: #94a3b8; background-color: rgba(148,163,184,0.15);">N/A</div>'
         else:
-            if neutral:
-                color, arrow = "#64748b", ("▲" if change > 0 else ("▼" if change < 0 else "−"))
+            if neutral: color, arrow = "#64748b", ("▲" if change > 0 else ("▼" if change < 0 else "−"))
             else:
-                if change > 0:
-                    arrow, color = "▲", ("#dc2626" if inverse else "#16a34a")
-                elif change < 0:
-                    arrow, color = "▼", ("#16a34a" if inverse else "#dc2626")
-                else:
-                    arrow, color = "−", "#94a3b8"
+                if change > 0: arrow, color = "▲", ("#dc2626" if inverse else "#16a34a")
+                elif change < 0: arrow, color = "▼", ("#16a34a" if inverse else "#dc2626")
+                else: arrow, color = "−", "#94a3b8"
             bg_color = color + "18"
             change_html = f'<div style="position: absolute; bottom: 8px; right: 10px; font-size: 0.76rem; padding: 2px 8px; border-radius: 12px; font-weight: 700; color: {color}; background-color: {bg_color};">{arrow} {abs(change):.1f}%</div>'
     icon_html = f'<div style="position:absolute; top:10px; right:12px; font-size:1.05rem; opacity:0.85;">{icon}</div>' if icon else ""
@@ -820,49 +764,41 @@ def load_data_master():
             creds = Credentials.from_service_account_info(json.loads(st.secrets["gspread"]["credentials"]), scopes=scopes)
         else:
             return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), {}
-
+        
         client = gspread.authorize(creds)
         sheet = client.open("AlDawaa Tickets Data")
         all_dfs, roster_df, out_req_df, df_quality, df_bonus_raw, df_achievements = [], pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
         fetched_users = {}
-
+        
         TICKET_TAB = re.compile(r"^\d{2}-\d{4}$")
         for ws in sheet.worksheets():
             title = ws.title.strip()
             t_lower = title.lower()
-
+            
+            # 🛑 Skip Archive 2025 to prevent lag (Lazy Loading takes care of this later)
             if t_lower.startswith("archive 2025"):
                 continue
-
+                
             data = ws.get_all_values(value_render_option="UNFORMATTED_VALUE")
-            if len(data) < 2:
-                continue
-            if t_lower == "working days":
-                roster_df = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]])
-                continue
-            elif "out" in t_lower and "req" in t_lower:
-                out_req_df = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]])
-                continue
-            elif t_lower == "quality issues":
-                df_quality = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]])
-                continue
-            elif t_lower == "bonus":
-                df_bonus_raw = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]])
-                continue
-            elif t_lower in ["achievements", "great achievements", "الإنجازات"]:
-                df_achievements = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]])
-                continue
+            if len(data) < 2: continue
+            if t_lower == "working days": roster_df = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]]); continue
+            elif "out" in t_lower and "req" in t_lower: out_req_df = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]]); continue
+            elif t_lower == "quality issues": df_quality = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]]); continue
+            elif t_lower == "bonus": df_bonus_raw = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]]); continue
+            elif t_lower in ["achievements", "great achievements", "الإنجازات"]: df_achievements = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]]); continue
             elif t_lower == "users":
                 df_u = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]])
                 for _, row in df_u.iterrows():
                     if pd.notna(row.iloc[0]) and str(row.iloc[0]).strip():
                         u_key = str(row.iloc[0]).strip().lower()
+
                         raw_pwd = str(row.iloc[1]).strip()
+                        # If it looks like a SHA256 hash (64 hex chars), use it directly. Otherwise, hash it (legacy support).
                         if len(raw_pwd) == 64 and all(c in '0123456789abcdefABCDEF' for c in raw_pwd):
                             final_hash = raw_pwd.lower()
                         else:
                             final_hash = hashlib.sha256(raw_pwd.encode()).hexdigest()
-
+                        
                         _f_val = str(row.iloc[5]).strip() if len(row) > 5 and pd.notna(row.iloc[5]) else ""
                         _g_val = str(row.iloc[6]).strip() if len(row) > 6 and pd.notna(row.iloc[6]) else ""
                         _raw_photo = _f_val if (_f_val and _f_val.lower() not in ["nan", "none"]) else (_g_val if (_g_val.startswith("data:image") or "drive.google.com" in _g_val or "http" in _g_val) else "")
@@ -871,7 +807,7 @@ def load_data_master():
                             "password_hash": final_hash,
                             "role": str(row.iloc[2]).strip().lower(),
                             "display_name": str(row.iloc[3]).strip(),
-                            "agent_name": str(row.iloc[4]).strip() if str(row.iloc[4]).strip() not in ['', 'none', 'nan'] else None,
+                            "agent_name": str(row.iloc[4]).strip() if str(row.iloc[4]).strip() not in ['','none','nan'] else None,
                             "photo": parse_drive_link(_raw_photo) if _raw_photo else "",
                             "grad_year": format_sheet_date_val(row.iloc[6]) if len(row) > 6 and pd.notna(row.iloc[6]) else "",
                             "join_cc": format_sheet_date_val(row.iloc[7]) if len(row) > 7 and pd.notna(row.iloc[7]) else "",
@@ -880,16 +816,13 @@ def load_data_master():
                             "personal_email": str(row.iloc[11]).strip() if len(row) > 11 and pd.notna(row.iloc[11]) else ""
                         }
                 continue
-
-            if not TICKET_TAB.match(title):
-                continue
-
+                
+            if not TICKET_TAB.match(title): continue # 🛑 Skip any unknown tab
+            
             dft = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]])
-            mp = {}
-            seen = set()
+            mp = {}; seen = set()
             for col in dft.columns:
-                cl = col.lower()
-                t = None
+                cl = col.lower(); t = None
                 if "id" in cl and "req" in cl: t = "Request ID"
                 elif "date" in cl: t = "Request Date"
                 elif "type" in cl: t = "Request Type"
@@ -902,46 +835,41 @@ def load_data_master():
                 elif "hic" in cl or "insurance" in cl: t = "HIC"
                 elif "store" in cl or "branch" in cl or "pharmacy" in cl: t = "Store ID"
                 elif "reopen" in cl: t = "Is Reopen"
-                if t and t not in seen:
-                    mp[col] = t
-                    seen.add(t)
+                if t and t not in seen: mp[col] = t; seen.add(t)
             dft.rename(columns=mp, inplace=True)
             all_dfs.append(dft)
-
-        if not all_dfs:
-            return pd.DataFrame(), roster_df, out_req_df, df_quality, pd.DataFrame(), pd.DataFrame(), fetched_users
-
+        
+        if not all_dfs: return pd.DataFrame(), roster_df, out_req_df, df_quality, pd.DataFrame(), pd.DataFrame(), fetched_users
+            
         df = pd.concat(all_dfs, ignore_index=True, sort=False).replace("", np.nan)
         for c in ["Request ID", "Request Date", "Request Type", "Status", "Status Count", "Request Take", "Response Take", "Assigned By", "Is Special Request(By Email)", "HIC", "Is Reopen"]:
-            if c not in df.columns:
-                df[c] = np.nan
-        if "Store ID" not in df.columns:
-            df["Store ID"] = "Unknown"
+            if c not in df.columns: df[c] = np.nan
+        if "Store ID" not in df.columns: df["Store ID"] = "Unknown"
 
-        df["Status"] = df["Status"].fillna("Unknown")
+        df["Status"]       = df["Status"].fillna("Unknown")
         df["Status Count"] = pd.to_numeric(df["Status Count"], errors="coerce").fillna(0).astype(int)
         df["Request Type"] = df["Request Type"].fillna("Unknown Type")
-        df["HIC"] = df["HIC"].fillna("Unknown")
-        df["Assigned By"] = df["Assigned By"].fillna("Unassigned").astype(str).str.strip().apply(normalize_expert_name)
-        df["Store ID"] = df["Store ID"].fillna("Unknown").astype(str).str.strip()
-
+        df["HIC"]          = df["HIC"].fillna("Unknown")
+        df["Assigned By"]  = df["Assigned By"].fillna("Unassigned").astype(str).str.strip().apply(normalize_expert_name)
+        df["Store ID"]     = df["Store ID"].fillna("Unknown").astype(str).str.strip()
+        
+        # If dates come as unformatted serial numbers from Google Sheets
         nums = pd.to_numeric(df["Request Date"], errors='coerce')
         dates_from_nums = pd.to_datetime(nums, unit="D", origin="1899-12-30")
         dates_from_strs = pd.to_datetime(df["Request Date"], errors='coerce')
         dp = dates_from_nums.fillna(dates_from_strs)
-
+        
         df["Request Date"], df["Date Only"], df["Hour"], df["Day Name"] = dp, dp.dt.date, dp.dt.hour.fillna(0).astype(int), dp.dt.day_name().fillna("Unknown")
-        if "Request Take" in df.columns:
-            df["Request Take (min)"] = df["Request Take"].apply(time_to_minutes)
-        if "Response Take" in df.columns:
-            df["Response Take (min)"] = df["Response Take"].apply(time_to_minutes)
+        if "Request Take" in df.columns: df["Request Take (min)"] = df["Request Take"].apply(time_to_minutes)
+        if "Response Take" in df.columns: df["Response Take (min)"] = df["Response Take"].apply(time_to_minutes)
         df["Is Reopen"] = (df["Is Reopen"].astype(str).str.strip().str.lower() == "yes")
         df["Is Email"] = (df["Is Special Request(By Email)"].astype(str).str.strip().str.lower() == "yes")
-
+            
         return df, roster_df, out_req_df, df_quality, df_bonus_raw, df_achievements, fetched_users
     except Exception as e:
         st.error(f"⚠️ خطأ فادح في سحب البيانات من Google Sheets: {str(e)}")
         return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), {}
+
 
 # ══════════════════════════════════════════════════════════════════════════════════
 #  ARCHIVE LOADER (FOR 2025 DATA - MULTIPLE SHEETS SUPPORT)
@@ -954,7 +882,7 @@ def load_archive_2025():
             creds = Credentials.from_service_account_info(json.loads(st.secrets["gspread"]["credentials"]), scopes=scopes)
             client = gspread.authorize(creds)
             sheet = client.open("AlDawaa Tickets Data")
-
+            
             archive_dfs = []
             for ws in sheet.worksheets():
                 title = ws.title.strip()
@@ -962,11 +890,9 @@ def load_archive_2025():
                     data = ws.get_all_values(value_render_option="UNFORMATTED_VALUE")
                     if len(data) > 1:
                         df = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]])
-                        mp = {}
-                        seen = set()
+                        mp = {}; seen = set()
                         for col in df.columns:
-                            cl = str(col).lower()
-                            t = None
+                            cl = str(col).lower(); t = None
                             if "id" in cl and "req" in cl: t = "Request ID"
                             elif "date" in cl: t = "Request Date"
                             elif "type" in cl: t = "Request Type"
@@ -978,50 +904,46 @@ def load_archive_2025():
                             elif "email" in cl or "special" in cl: t = "Is Special Request(By Email)"
                             elif "hic" in cl or "insurance" in cl: t = "HIC"
                             elif "store" in cl or "branch" in cl or "pharmacy" in cl: t = "Store ID"
-                            if t and t not in seen:
-                                mp[col] = t
-                                seen.add(t)
+                            if t and t not in seen: mp[col] = t; seen.add(t)
                         df.rename(columns=mp, inplace=True)
                         archive_dfs.append(df)
-
+            
             if not archive_dfs:
                 return pd.DataFrame()
-
+                
             df25 = pd.concat(archive_dfs, ignore_index=True, sort=False).replace("", np.nan)
-
+            
             for c in ["Request ID", "Request Date", "Request Type", "Status", "Status Count", "Request Take", "Response Take", "Assigned By", "Is Special Request(By Email)", "HIC", "Is Reopen"]:
-                if c not in df25.columns:
-                    df25[c] = np.nan
-            if "Store ID" not in df25.columns:
-                df25["Store ID"] = "Unknown"
-
-            df25["Status"] = df25["Status"].fillna("Unknown")
+                if c not in df25.columns: df25[c] = np.nan
+            if "Store ID" not in df25.columns: df25["Store ID"] = "Unknown"
+            
+            df25["Status"]       = df25["Status"].fillna("Unknown")
             df25["Status Count"] = pd.to_numeric(df25["Status Count"], errors="coerce").fillna(0).astype(int)
             df25["Request Type"] = df25["Request Type"].fillna("Unknown Type")
-            df25["HIC"] = df25["HIC"].fillna("Unknown")
-            df25["Assigned By"] = df25["Assigned By"].fillna("Unassigned").astype(str).str.strip().apply(normalize_expert_name)
-            df25["Store ID"] = df25["Store ID"].fillna("Unknown").astype(str).str.strip()
-
+            df25["HIC"]          = df25["HIC"].fillna("Unknown")
+            df25["Assigned By"]  = df25["Assigned By"].fillna("Unassigned").astype(str).str.strip().apply(normalize_expert_name)
+            df25["Store ID"]     = df25["Store ID"].fillna("Unknown").astype(str).str.strip()
+            
             nums = pd.to_numeric(df25["Request Date"], errors='coerce')
             dates_from_nums = pd.to_datetime(nums, unit="D", origin="1899-12-30")
             dates_from_strs = pd.to_datetime(df25["Request Date"], errors='coerce')
             dp25 = dates_from_nums.fillna(dates_from_strs)
-
+            
             df25["Request Date"], df25["Date Only"], df25["Hour"], df25["Day Name"] = dp25, dp25.dt.date, dp25.dt.hour.fillna(0).astype(int), dp25.dt.day_name().fillna("Unknown")
-            if "Request Take" in df25.columns:
-                df25["Request Take (min)"] = df25["Request Take"].apply(time_to_minutes)
-            if "Response Take" in df25.columns:
-                df25["Response Take (min)"] = df25["Response Take"].apply(time_to_minutes)
+            if "Request Take" in df25.columns: df25["Request Take (min)"] = df25["Request Take"].apply(time_to_minutes)
+            if "Response Take" in df25.columns: df25["Response Take (min)"] = df25["Response Take"].apply(time_to_minutes)
             df25["Is Reopen"] = (df25["Is Reopen"].astype(str).str.strip().str.lower() == "yes")
             df25["Is Email"] = (df25["Is Special Request(By Email)"].astype(str).str.strip().str.lower() == "yes")
-
+            
             return df25
     except Exception:
         pass
     return pd.DataFrame()
 
 # ══════════════════════════════════════════════════════════════════════════════════
-#  AUTO-SYNC: monthly attendance file → 'Working Days' tab
+#  AUTO-SYNC: monthly attendance file  →  'Working Days' tab   (replaces the manual copy/paste)
+#  Call-center month = 11th → 10th. The file is named after the month in which the period ENDS,
+#  e.g. «حضور ديسمبر 2026» = 11-Nov-2026 → 10-Dec-2026.
 # ══════════════════════════════════════════════════════════════════════════════════
 import datetime as _dt
 
@@ -1039,109 +961,90 @@ def _att_today():
 def _att_period_from_title(title):
     t = re.sub(r"[أإآ]", "ا", str(title)).lower()
     y = re.search(r"(20\d{2})", t)
-    if not y:
-        return None
+    if not y: return None
     year, month = int(y.group(1)), None
     for name, num in {**_AR_MONTHS, **_EN_MONTHS}.items():
-        if name in t:
-            month = num
-            break
-    if not month:
-        return None
+        if name in t: month = num; break
+    if not month: return None
     end = _dt.date(year, month, 10)
     start = _dt.date(year - 1, 12, 11) if month == 1 else _dt.date(year, month - 1, 11)
     return start, end
 
 def _hdr_date(h):
     m = _DATE_HDR.search(str(h))
-    if not m:
-        return None
-    try:
-        return _dt.datetime.strptime(f"{m.group(1)} {m.group(2)} {m.group(3)}", "%d %B %Y").date()
-    except ValueError:
-        return None
+    if not m: return None
+    try: return _dt.datetime.strptime(f"{m.group(1)} {m.group(2)} {m.group(3)}", "%d %B %Y").date()
+    except ValueError: return None
 
-def _fmt_hdr(d):
-    return f"{d:%A} {d.day}-{d:%B}-{d.year}"
+def _fmt_hdr(d): return f"{d:%A} {d.day}-{d:%B}-{d.year}"          # e.g. "Wednesday 2-December-2026"
 
 def _sync_working_days(client, today):
+    """Pure logic (testable). Works like a VLOOKUP: every row in 'Working Days' (our team) looks up its ID in the attendance file.
+    No rows are ever added. Returns (ok, message, changed_cells)."""
+    # 1) find the attendance file whose 11th→10th period contains today (else the latest past one)
     files = []
     for f in client.list_spreadsheet_files():
         title = f.get("name") or f.get("title") or ""
-        if "حضور" not in title and "attendance" not in title.lower():
-            continue
+        if "حضور" not in title and "attendance" not in title.lower(): continue
         p = _att_period_from_title(title)
-        if p:
-            files.append({"title": title, "id": f["id"], "start": p[0], "end": p[1]})
+        if p: files.append({"title": title, "id": f["id"], "start": p[0], "end": p[1]})
     files.sort(key=lambda x: x["end"])
-    if not files:
-        return False, "No attendance file found — share the monthly file/folder with the service account (name like «حضور ديسمبر 2026»).", 0
+    if not files: return False, "No attendance file found — share the monthly file/folder with the service account (name like «حضور ديسمبر 2026»).", 0
     inside = [f for f in files if f["start"] <= today <= f["end"]]
     past = [f for f in files if f["end"] < today]
     src = inside[-1] if inside else (past[-1] if past else files[0])
 
+    # 2) read the attendance tab
     ss_a = client.open_by_key(src["id"])
     ws_a = next((w for w in ss_a.worksheets() if w.title.strip() == "الحضور والانصراف"), ss_a.sheet1)
     a = ws_a.get_all_values()
-    if len(a) < 2:
-        return False, f"«{src['title']}» is empty.", 0
+    if len(a) < 2: return False, f"«{src['title']}» is empty.", 0
     ah = [str(h).strip().lower() for h in a[0]]
-    if "id" not in ah:
-        return False, f"«{src['title']}»: no ID column.", 0
-    a_id = ah.index("id")
-    a_name = ah.index("name") if "name" in ah else None
-    a_team = ah.index("team") if "team" in ah else None
+    if "id" not in ah: return False, f"«{src['title']}»: no ID column.", 0
+    a_id = ah.index("id"); a_name = ah.index("name") if "name" in ah else None; a_team = ah.index("team") if "team" in ah else None
     a_dates = {i: d for i, h in enumerate(a[0]) if (d := _hdr_date(h))}
-    att = {}
+    att = {}                                                            # ID -> {date: value}
     for r in a[1:]:
         g = lambda i: str(r[i]).strip() if (i is not None and i < len(r)) else ""
         emp = g(a_id)
-        if emp:
-            att[emp] = {"team": g(a_team), "name": g(a_name), "vals": {d: re.sub(r"\s+", " ", g(i)) for i, d in a_dates.items()}}
-    if not att or not a_dates:
-        return False, f"«{src['title']}»: no employees/dates parsed.", 0
+        if emp: att[emp] = {"team": g(a_team), "name": g(a_name), "vals": {d: re.sub(r"\s+", " ", g(i)) for i, d in a_dates.items()}}
+    if not att or not a_dates: return False, f"«{src['title']}»: no employees/dates parsed.", 0
 
+    # 3) read 'Working Days' (the dashboard's roster tab)
     ss_w = client.open("AlDawaa Tickets Data")
     ws_w = ss_w.worksheet("Working Days")
     w = ws_w.get_all_values()
-    if not w:
-        return False, "'Working Days' tab is empty.", 0
+    if not w: return False, "'Working Days' tab is empty.", 0
     wh = [str(h).strip() for h in w[0]]
     wl = [h.lower() for h in wh]
-    if "id" not in wl:
-        return False, "'Working Days': no ID column.", 0
+    if "id" not in wl: return False, "'Working Days': no ID column.", 0
     w_id = wl.index("id")
-    w_cols = {d: i for i, h in enumerate(wh) if (d := _hdr_date(h))}
-    if not w_cols:
-        return False, "'Working Days': no date columns.", 0
+    w_cols = {d: i for i, h in enumerate(wh) if (d := _hdr_date(h))}   # date -> 0-based col
+    if not w_cols: return False, "'Working Days': no date columns.", 0
 
+    # 4) add missing date columns to the right (the header is one continuous daily timeline)
     last_d, last_c = max(w_cols), w_cols[max(w_cols)]
     period_end = max(a_dates.values())
     new_hdr = {}
     d = last_d
     while d < period_end:
-        d += _dt.timedelta(days=1)
-        last_c += 1
-        w_cols[d] = last_c
-        new_hdr[last_c] = _fmt_hdr(d)
+        d += _dt.timedelta(days=1); last_c += 1; w_cols[d] = last_c; new_hdr[last_c] = _fmt_hdr(d)
 
+    # 5) rows: match by ID, append new employees at the bottom
     rows_by_id = {}
     for ri, r in enumerate(w[1:], start=2):
         k = str(r[w_id]).strip() if w_id < len(r) else ""
-        if k and k not in rows_by_id:
-            rows_by_id[k] = ri
-    missing = [k for k in rows_by_id if k not in att]
-    att = {k: v for k, v in att.items() if k in rows_by_id}
-    if not att:
-        return False, f"None of the IDs in 'Working Days' were found in «{src['title']}».", 0
+        if k and k not in rows_by_id: rows_by_id[k] = ri
+    missing = [k for k in rows_by_id if k not in att]                           # IDs in Working Days but not in the attendance file
+    att = {k: v for k, v in att.items() if k in rows_by_id}                     # VLOOKUP: Working Days rows drive the lookup
+    if not att: return False, f"None of the IDs in 'Working Days' were found in «{src['title']}».", 0
     miss_txt = f" · not found in attendance file: {', '.join(missing[:6])}" if missing else ""
-    n_rows = len(w)
-    new_rows = []
+    n_rows = len(w); new_rows = []
 
+    # 6) build the date block (never overwrite existing history with blanks)
     dates = sorted(d for d in a_dates.values() if d in w_cols)
     c0, c1 = min(w_cols[d] for d in dates), max(w_cols[d] for d in dates)
-    changed = 0
-    block = []
+    changed = 0; block = []
     for ri in range(2, n_rows + 1):
         old = w[ri - 1] if ri - 1 < len(w) else []
         line = [str(old[c]).strip() if c < len(old) else "" for c in range(c0, c1 + 1)]
@@ -1150,18 +1053,15 @@ def _sync_working_days(client, today):
             for d in dates:
                 v = att[emp]["vals"].get(d, "")
                 c = w_cols[d] - c0
-                if v and line[c] != v:
-                    line[c] = v
-                    changed += 1
+                if v and line[c] != v: line[c] = v; changed += 1
         block.append(line)
     if not changed and not new_hdr and not new_rows:
         return True, f"Working Days already up to date with «{src['title']}».{miss_txt}", 0
 
+    # 7) write (RAW keeps "11:00 AM" etc. as text, exactly like the pasted values)
     from gspread.utils import rowcol_to_a1 as _a1
-    if c1 + 1 > ws_w.col_count:
-        ws_w.add_cols(c1 + 1 - ws_w.col_count)
-    if n_rows > ws_w.row_count:
-        ws_w.add_rows(n_rows - ws_w.row_count)
+    if c1 + 1 > ws_w.col_count: ws_w.add_cols(c1 + 1 - ws_w.col_count)
+    if n_rows > ws_w.row_count: ws_w.add_rows(n_rows - ws_w.row_count)
     data = []
     if new_hdr:
         hc0, hc1 = min(new_hdr), max(new_hdr)
@@ -1174,12 +1074,12 @@ def _sync_working_days(client, today):
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def auto_sync_working_days():
+    """Runs at most once a day (and again when an admin presses 'Refresh Master Tables')."""
     try:
         scopes = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive"]
         creds = Credentials.from_service_account_info(json.loads(st.secrets["gspread"]["credentials"]), scopes=scopes)
         ok, msg, changed = _sync_working_days(gspread.authorize(creds), _att_today())
-        if changed:
-            load_data_master.clear()
+        if changed: load_data_master.clear()
         return {"ok": ok, "msg": msg, "changed": changed}
     except Exception as e:
         return {"ok": False, "msg": f"{type(e).__name__}: {e}", "changed": 0}
@@ -1194,6 +1094,7 @@ df_raw, df_roster, df_out_req, df_quality, df_bonus_raw, df_achievements, fetche
 df = pd.DataFrame()
 df_prev_all = pd.DataFrame()
 
+# Ensure mandatory columns exist to avoid KeyErrors during filtering
 mandatory_cols = ["Request ID", "Request Date", "Date Only", "Request Type", "Status", "Status Count", "Request Take", "Response Take", "Assigned By", "Is Special Request(By Email)", "HIC", "Store ID", "Hour", "Day Name", "Request Take (min)", "Response Take (min)", "Is Email", "Is Reopen"]
 for col in mandatory_cols:
     if col not in df_raw.columns:
@@ -1202,7 +1103,7 @@ for col in mandatory_cols:
 # ══════════════════════════════════════════════════════════════════════════════════
 #  SESSION STATE & SECURE PERSISTENT LOGIN
 # ══════════════════════════════════════════════════════════════════════════════════
-SESSION_DURATION_HOURS = 12
+SESSION_DURATION_HOURS = 12  
 
 import hmac
 def generate_signed_token(uname: str, exp_timestamp: str) -> str:
@@ -1216,33 +1117,27 @@ if "authenticated" not in st.session_state:
     st.session_state.authenticated, st.session_state.username, st.session_state.role = False, None, None
     if "usr" in st.query_params and "tok" in st.query_params and "exp" in st.query_params:
         q_usr, q_tok, q_exp = st.query_params["usr"], st.query_params["tok"], st.query_params["exp"]
-        try:
-            is_expired = int(time.time()) > int(q_exp)
-        except ValueError:
-            is_expired = True
+        try: is_expired = int(time.time()) > int(q_exp)
+        except ValueError: is_expired = True
         if not is_expired and hmac.compare_digest(generate_signed_token(q_usr, q_exp), q_tok):
             st.session_state.username = q_usr
             st.session_state.authenticated = True
 
-if "page" not in st.session_state:
-    st.session_state.page = "dashboard"
-if "force_onboard" not in st.session_state:
-    st.session_state.force_onboard = False
-if "view_request_form" not in st.session_state:
-    st.session_state.view_request_form = False
+if "page" not in st.session_state: st.session_state.page = "dashboard"
+if "force_onboard" not in st.session_state: st.session_state.force_onboard = False
+if "view_request_form" not in st.session_state: st.session_state.view_request_form = False
 
 if st.session_state.authenticated and st.session_state.username not in st.session_state.db_users:
-    for k in ("authenticated", "username", "role", "page", "force_onboard"):
-        st.session_state.pop(k, None)
+    for k in ("authenticated", "username", "role", "page", "force_onboard"): st.session_state.pop(k, None)
     st.rerun()
 elif st.session_state.authenticated:
     st.session_state.role = st.session_state.db_users[st.session_state.username]["role"]
 
 def requests_list() -> list: return st.session_state.store["requests"]
-def overrides() -> dict: return st.session_state.store["overrides"]
-def me() -> str: return st.session_state.username
-def is_admin() -> bool: return st.session_state.role == "admin"
-def cur_user() -> dict: return st.session_state.db_users.get(me(), {})
+def overrides()     -> dict: return st.session_state.store["overrides"]
+def me()            -> str:  return st.session_state.username
+def is_admin()      -> bool: return st.session_state.role == "admin"
+def cur_user()      -> dict: return st.session_state.db_users.get(me(), {})
 def agent_name_of(uname: str) -> str: return st.session_state.db_users.get(uname, {}).get("agent_name")
 def my_agent_name() -> str: return agent_name_of(me())
 def pending_count() -> int: return sum(1 for r in requests_list() if r["status"] == "pending")
@@ -1253,10 +1148,7 @@ def push_request(uname, rtype, new_value):
 
 def reject_request(req_id):
     for r in requests_list():
-        if r["id"] == req_id and r["status"] == "pending":
-            r["status"] = "rejected"
-            _save_store()
-            return True
+        if r["id"] == req_id and r["status"] == "pending": r["status"] = "rejected"; _save_store(); return True
     return False
 
 # ══════════════════════════════════════════════════════════════════════════════════
@@ -1269,66 +1161,58 @@ if not st.session_state.authenticated:
         if not st.session_state.view_request_form:
             inp_u = st.text_input("Username / ID", placeholder="Enter ID", key="li_u")
             inp_p = st.text_input("Password", type="password", placeholder="Enter password", key="li_p")
-            if "failed_attempts" not in st.session_state:
-                st.session_state.failed_attempts = 0
-            if "lockout_time" not in st.session_state:
-                st.session_state.lockout_time = 0
-
+            if "failed_attempts" not in st.session_state: st.session_state.failed_attempts = 0
+            if "lockout_time" not in st.session_state: st.session_state.lockout_time = 0
+            
             if st.session_state.failed_attempts >= 5 and time.time() < st.session_state.lockout_time:
                 remaining = int((st.session_state.lockout_time - time.time()) / 60)
                 st.error(f"❌ حساب مغلق مؤقتاً بسبب كثرة المحاولات الفاشلة. الرجاء المحاولة بعد {remaining} دقيقة.")
             elif st.button("🔐 Login", use_container_width=True):
                 uname = inp_u.strip().lower()
                 if uname in st.session_state.db_users and st.session_state.db_users[uname]["password_hash"] == _hash(inp_p):
-                    st.session_state.failed_attempts = 0
+                    st.session_state.failed_attempts = 0 # Reset on success
                     notify_admin_whatsapp(st.session_state.db_users[uname]["display_name"] + " ✅ Success")
-                    if "login_logs" not in st.session_state.store:
-                        st.session_state.store["login_logs"] = []
+                    if "login_logs" not in st.session_state.store: st.session_state.store["login_logs"] = []
                     st.session_state.store["login_logs"].append({"Timestamp": time.strftime('%Y-%m-%d %H:%M:%S'), "Username": uname, "Display Name": st.session_state.db_users[uname]["display_name"], "Role": st.session_state.db_users[uname]["role"]})
                     _save_store()
-
+                    
                     st.session_state.username = uname
                     st.session_state.role = st.session_state.db_users[uname]["role"]
                     st.session_state.authenticated = True
-
+                    
                     exp_time = str(int(time.time()) + (SESSION_DURATION_HOURS * 3600))
                     st.query_params["usr"] = uname
                     st.query_params["exp"] = exp_time
                     st.query_params["tok"] = generate_signed_token(uname, exp_time)
-
+                    
                     if inp_u.strip() == inp_p.strip() and st.session_state.role != "admin":
                         st.session_state.force_onboard = True
                     st.rerun()
                 else:
                     st.session_state.failed_attempts += 1
                     if st.session_state.failed_attempts >= 5:
-                        st.session_state.lockout_time = time.time() + 900
+                        st.session_state.lockout_time = time.time() + 900 # 15 minutes lockout
                         st.error("❌ تم قفل الحساب مؤقتاً لمدة 15 دقيقة لدواعي أمنية.")
                         st.rerun()
                     else:
                         st.error(f"❌ بيانات غير صحيحة. المحاولات المتبقية: {5 - st.session_state.failed_attempts}")
             st.write("")
             if st.button("🆕 Request Dashboard Access", use_container_width=True):
-                st.session_state.view_request_form = True
-                st.rerun()
+                st.session_state.view_request_form = True; st.rerun()
         else:
             st.markdown("### 📝 System Access Request Form")
             req_name = st.text_input("Full Name *", placeholder="Enter your full name")
             req_id = st.text_input("Employee ID / Shift Code *", placeholder="Enter your employee ID")
-            req_email = st.text_input("Email (Gmail) *", placeholder="example@gmail.com")
+            req_email = st.text_input("Email (Gmail) *", placeholder="example@gmail.com") 
             if st.button("📤 Submit Request to Leader", use_container_width=True):
                 if req_name.strip() and req_id.strip() and req_email.strip():
                     uid = req_id.strip().lower()
                     push_request(uid, "new_account", json.dumps({"name": req_name.strip(), "id": uid, "email": req_email.strip()}))
-                    st.success("✅ Request sent successfully! You will receive an email once approved by Team Leader Mohammed Shehta.")
+                    st.success(f"✅ Request sent successfully! You will receive an email once approved by Team Leader Mohammed Shehta.")
                     time.sleep(2.5)
-                    st.session_state.view_request_form = False
-                    st.rerun()
-                else:
-                    st.error("❌ Please fill in all required fields (*)")
-            if st.button("⬅️ Back to Login Page", use_container_width=True):
-                st.session_state.view_request_form = False
-                st.rerun()
+                    st.session_state.view_request_form = False; st.rerun()
+                else: st.error("❌ Please fill in all required fields (*)")
+            if st.button("⬅️ Back to Login Page", use_container_width=True): st.session_state.view_request_form = False; st.rerun()
     st.stop()
 
 if st.session_state.force_onboard:
@@ -1341,18 +1225,13 @@ if st.session_state.force_onboard:
             new_ob1 = st.text_input("New Password", type="password")
             new_ob2 = st.text_input("Confirm New Password", type="password")
             if st.form_submit_button("💾 Save Password & Enter Dashboard", use_container_width=True):
-                if new_ob1 != new_ob2:
-                    st.error("❌ Passwords do not match.")
-                elif len(new_ob1) < 6:
-                    st.error("❌ Password must be at least 6 characters.")
+                if new_ob1 != new_ob2: st.error("❌ Passwords do not match.")
+                elif len(new_ob1) < 6: st.error("❌ Password must be at least 6 characters.")
                 else:
                     uname = st.session_state.username
                     update_sheet_password(uname, new_ob1)
                     st.session_state.force_onboard = False
-                    st.success("✅ Password successfully updated in Master Database!")
-                    time.sleep(1.5)
-                    st.cache_data.clear()
-                    st.rerun()
+                    st.success("✅ Password successfully updated in Master Database!"); time.sleep(1.5); st.cache_data.clear(); st.rerun()
         st.markdown("</div>", unsafe_allow_html=True)
     st.stop()
 
@@ -1361,15 +1240,12 @@ if st.session_state.force_onboard:
 # ══════════════════════════════════════════════════════════════════════════════════
 with st.sidebar:
     st.markdown("## Approvals Team Dashboard")
-    if is_admin():
-        badge_cls, badge_txt = "badge-admin", "ADMIN"
-    elif st.session_state.role == "supervisor":
-        badge_cls, badge_txt = "badge-supervisor", "SUPERVISOR"
-    else:
-        badge_cls, badge_txt = "badge-expert", "EXPERT"
+    if is_admin(): badge_cls, badge_txt = "badge-admin", "ADMIN"
+    elif st.session_state.role == "supervisor": badge_cls, badge_txt = "badge-supervisor", "SUPERVISOR"
+    else: badge_cls, badge_txt = "badge-expert", "EXPERT"
     safe_curr_dn = html.escape(str(cur_user().get('display_name', '–')))
     st.markdown(f"👤 **{safe_curr_dn}** <span class='badge {badge_cls}'>{badge_txt}</span>", unsafe_allow_html=True)
-
+    
     st.divider()
     c_ui1, c_ui2 = st.columns(2)
     with c_ui1:
@@ -1391,7 +1267,7 @@ with st.sidebar:
         st.success("✨ Presentation Mode Active!\n\n1. Press **F11** on your keyboard for Full Screen.\n2. Click the **< Arrow** above to collapse this sidebar (You can bring it back anytime by clicking the **> Arrow**).\n3. Uncheck this box to exit.")
 
     st.divider()
-
+    
     raw_dates = pd.to_datetime(df_raw["Request Date"]).dropna()
     if not raw_dates.empty:
         max_date = raw_dates.max().date()
@@ -1400,55 +1276,52 @@ with st.sidebar:
     else:
         default_from = pd.Timestamp.today().date().replace(day=1)
         default_to = pd.Timestamp.today().date()
-
+        
     import datetime
     min_d = datetime.date(2025, 1, 1)
     max_d = df_raw["Date Only"].dropna().max() if not df_raw.empty else default_to
-    if pd.isna(min_d):
-        min_d = default_from
-    if pd.isna(max_d):
-        max_d = default_to
+    if pd.isna(min_d): min_d = default_from
+    if pd.isna(max_d): max_d = default_to
 
     date_range = st.date_input("Date Range", value=(default_from, default_to), min_value=min_d, max_value=max_d)
-
+    
     if isinstance(date_range, (list, tuple)) and len(date_range) == 2:
         d_from, d_to = date_range
     else:
         d_from, d_to = default_from, default_to
-
-    if d_from == d_to:
-        st.caption(f"📅 {DAYS_AR.get(pd.to_datetime(d_from).day_name(), '')}")
-
+        
+    if d_from == d_to: st.caption(f"📅 {DAYS_AR.get(pd.to_datetime(d_from).day_name(), '')}")
+        
     delta_days = (d_to - d_from).days + 1
     prev_d_from, prev_d_to = d_from - timedelta(days=delta_days), d_from - timedelta(days=1)
-
+    
     PERIOD_KEY = f"{d_from}_{d_to}"
-
+    
     if d_from.year <= 2025 or prev_d_from.year <= 2025:
         with st.spinner("📦 جاري جلب أرشيف 2025 (لأول مرة فقط)..."):
             df_2025_archive = load_archive_2025()
             if not df_2025_archive.empty:
                 df_raw = pd.concat([df_raw, df_2025_archive], ignore_index=True)
 
+    
     sel_hic = st.multiselect("HIC", sorted(df_raw["HIC"].dropna().astype(str).unique()))
     sel_req_type = st.multiselect("Request Type", sorted(df_raw["Request Type"].dropna().astype(str).unique()))
-
+    
     st.markdown("### ⏰ Time Filter")
+    # Quick filters
     quick_shift = st.radio("Quick Shift Filter", [
         "All Day (24h)",
-        "☕ Morning Shift (7 AM - 3 PM)",
-        "🔥 Evening Shift (3 PM - 11 PM)",
+        "☕ Morning Shift (7 AM - 3 PM)", 
+        "🔥 Evening Shift (3 PM - 11 PM)", 
         "🌙 Night Shift (11 PM - 7 AM)"
     ], index=0)
-
+    
+    # Define hour range based on quick shift
     default_range = (0, 23)
-    if "Morning" in quick_shift:
-        default_range = (7, 14)
-    elif "Evening" in quick_shift:
-        default_range = (15, 22)
-    elif "Night" in quick_shift:
-        default_range = (23, 6)
-
+    if "Morning" in quick_shift: default_range = (7, 14)
+    elif "Evening" in quick_shift: default_range = (15, 22)
+    elif "Night" in quick_shift: default_range = (23, 6)
+    
     sel_hour_range = st.slider("Select Custom Hour Range", 0, 23, default_range, format="%d:00")
     if sel_hour_range != (0, 23):
         st.caption(f"Filtering from {sel_hour_range[0]}:00 to {sel_hour_range[1]}:59")
@@ -1466,42 +1339,33 @@ with st.sidebar:
         exclude_afr_window = False
         excl_afr_hours = (1, 10)
 
-    st.markdown("<br><br>", unsafe_allow_html=True)
-    st.divider()
-    if is_admin() and pending_count() > 0:
-        st.warning(f"🔔 {pending_count()} pending requests")
+
+    st.markdown("<br><br>", unsafe_allow_html=True); st.divider()
+    if is_admin() and pending_count() > 0: st.warning(f"🔔 {pending_count()} pending requests")
     st.success("📡 Master Live-DB Synced")
-    if is_admin() and st.button("🔄 Refresh Master Tables", use_container_width=True):
-        st.cache_data.clear()
-        st.rerun()
-    if is_admin():
-        (st.caption if _sync_status["ok"] else st.warning)(f"📅 Working Days sync: {_sync_status['msg']}")
+    if is_admin() and st.button("🔄 Refresh Master Tables", use_container_width=True): st.cache_data.clear(); st.rerun()
+    if is_admin(): (st.caption if _sync_status["ok"] else st.warning)(f"📅 Working Days sync: {_sync_status['msg']}")
 
     sb1, sb2 = st.columns(2)
     with sb1:
-        if st.button("⚙️ Settings", use_container_width=True):
-            st.session_state.page = "settings"
-            st.rerun()
+        if st.button("⚙️ Settings", use_container_width=True): st.session_state.page = "settings"; st.rerun()
     with sb2:
         if st.button("🚪 Logout", use_container_width=True):
             st.query_params.clear()
-            for k in ("authenticated", "username", "role", "page", "force_onboard"):
-                st.session_state.pop(k, None)
+            for k in ("authenticated", "username", "role", "page", "force_onboard"): st.session_state.pop(k, None)
             st.rerun()
+
 
 def parse_col_date_header(col_str):
     clean_col = re.sub(r'(?i)\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b', '', str(col_str)).strip()
     match = re.search(r'(\d{1,2}[-/\s]+(?:[A-Za-z]+|\d{1,2})[-/\s]+\d{4}|\d{4}[-/\s]+\d{1,2}[-/\s]+\d{1,2})', clean_col)
     if match:
-        try:
-            return pd.to_datetime(match.group(1), dayfirst=True).date()
-        except Exception:
-            pass
+        try: return pd.to_datetime(match.group(1), dayfirst=True).date()
+        except: pass
     try:
         if clean_col.isdigit() and len(clean_col) == 5:
             return pd.to_datetime(float(clean_col), unit="D", origin="1899-12-30").date()
-    except Exception:
-        pass
+    except: pass
     return None
 
 def parse_sheet_dates(series):
@@ -1517,10 +1381,10 @@ if not df_raw.empty:
     df = df_raw[(df_raw["Date Only"] >= d_from) & (df_raw["Date Only"] <= d_to)].copy()
     df_prev_all = df_raw[(df_raw["Date Only"] >= prev_d_from) & (df_raw["Date Only"] <= prev_d_to)].copy()
 
-if sel_hic and not df.empty:
+if sel_hic and not df.empty: 
     df = df[df["HIC"].isin(sel_hic)]
     df_prev_all = df_prev_all[df_prev_all["HIC"].isin(sel_hic)]
-if sel_req_type and not df.empty:
+if sel_req_type and not df.empty: 
     df = df[df["Request Type"].isin(sel_req_type)]
     df_prev_all = df_prev_all[df_prev_all["Request Type"].isin(sel_req_type)]
 if not df.empty:
@@ -1529,10 +1393,11 @@ if not df.empty:
         if start_h <= end_h:
             df = df[(df["Hour"] >= start_h) & (df["Hour"] <= end_h)]
             df_prev_all = df_prev_all[(df_prev_all["Hour"] >= start_h) & (df_prev_all["Hour"] <= end_h)]
-        else:
+        else: # Night shift wrap-around (e.g., 23 to 6)
             df = df[(df["Hour"] >= start_h) | (df["Hour"] <= end_h)]
             df_prev_all = df_prev_all[(df_prev_all["Hour"] >= start_h) | (df_prev_all["Hour"] <= end_h)]
 
+# Preserve raw AFR for Before/After comparison and apply off-hours AFR exclusion mask if toggled
 if not df.empty and "Response Take (min)" in df.columns:
     df["_Raw Response Take (min)"] = df["Response Take (min)"].copy()
 if not df_prev_all.empty and "Response Take (min)" in df_prev_all.columns:
@@ -1554,8 +1419,7 @@ if "exclude_afr_window" in locals() and exclude_afr_window:
 
 def get_roster_stats(roster_df, start_date, end_date):
     counts = {exp: {"wd": 0, "off": 0, "ann": 0, "cas": 0, "sick": 0} for exp in OFFICIAL_EXPERTS}
-    if roster_df.empty:
-        return counts
+    if roster_df.empty: return counts
     valid_cols = []
     for col in roster_df.columns:
         col_date = parse_col_date_header(col)
@@ -1572,11 +1436,19 @@ def get_roster_stats(roster_df, start_date, end_date):
                 safe_cols = [c for c in valid_cols if c in exp_rows.columns]
                 if safe_cols:
                     vals_lower = [str(v).strip().lower() for v in exp_rows[safe_cols].values.flatten() if str(v).strip().lower() not in ['nan', 'none', '']]
-                    wd_count = off_count = ann_count = cas_count = sick_count = 0
+                    
+                    wd_count = 0
+                    off_count = 0
+                    ann_count = 0
+                    cas_count = 0
+                    sick_count = 0
+                    
                     for v in vals_lower:
+                        # If it contains numbers (e.g. shift times like "08:00", "4:00", "8"), it's a working day
                         if re.search(r'\d', v):
                             wd_count += 1
                         else:
+                            # It's some text meaning they are not working
                             if any(x in v for x in ['sick', 'مرضي', 'مرضى']):
                                 sick_count += 1
                             elif any(x in v for x in ['annual', 'v', 'a', 'vacation', 'حج', 'سنوي', 'سنوى']):
@@ -1584,12 +1456,37 @@ def get_roster_stats(roster_df, start_date, end_date):
                             elif any(x in v for x in ['casual', 'عارضة', 'عارضه', 'وفاة']):
                                 cas_count += 1
                             else:
+                                # Default to 'off' for anything else like (off, راحة, غياب, انقطاع, استقالة, etc)
                                 off_count += 1
+                                
                     counts[exp]["wd"] = wd_count
                     counts[exp]["off"] = off_count
                     counts[exp]["ann"] = ann_count
                     counts[exp]["cas"] = cas_count
                     counts[exp]["sick"] = sick_count
+                    
+    return counts
+    valid_cols = []
+    for col in roster_df.columns:
+        col_date = parse_col_date_header(col)
+        if col_date and start_date <= col_date <= end_date:
+            valid_cols.append(col)
+
+    df_r_str = roster_df.astype(str)
+    for exp in OFFICIAL_EXPERTS:
+        exp_id = EXPERT_ID_MAP.get(exp, "")
+        if exp_id:
+            mask = df_r_str.apply(lambda row: str(exp_id).strip().lower() in [str(x).strip().lower() for x in row.values], axis=1)
+            exp_rows = df_r_str[mask]
+            if not exp_rows.empty and valid_cols:
+                safe_cols = [c for c in valid_cols if c in exp_rows.columns]
+                if safe_cols:
+                    vals_lower = [str(v).strip().lower() for v in exp_rows[safe_cols].values.flatten()]
+                    counts[exp]["off"] = sum(1 for v in vals_lower if v in ['off', 'اوف', 'أوف', 'راحة', 'غياب', 'انقطاع'])
+                    counts[exp]["ann"] = sum(1 for v in vals_lower if v in ['annual', 'v', 'a', 'vacation', 'أجازة حج', 'اجازة حج'])
+                    counts[exp]["cas"] = sum(1 for v in vals_lower if v in ['casual', 'عارضة', 'عارضه', 'عارضة علي الحساب', 'حالة وفاة'])
+                    counts[exp]["sick"] = sum(1 for v in vals_lower if v in ['sick', 'مرضي', 'مرضى'])
+                    counts[exp]["wd"] = sum(1 for v in vals_lower if v and v not in EXCLUSION_LIST)
     return counts
 
 curr_roster_counts = get_roster_stats(df_roster, d_from, d_to)
@@ -1602,72 +1499,67 @@ if not df_out_req.empty:
     date_col = next((c for c in df_out_req.columns if "date" in c.lower() or "تاريخ" in c or "time" in c.lower() or "يوم" in c), df_out_req.columns[0] if not df_out_req.empty else None)
     source_col = next((c for c in df_out_req.columns if "source" in c.lower() or "مصدر" in c), None)
     expert_col = next((c for c in df_out_req.columns if "expert" in c.lower() or "agent" in c.lower() or "اسم" in c), None)
-
+    
     if date_col:
         df_out_req["Parsed_Date"] = parse_sheet_dates(df_out_req[date_col]).dt.date
         df_out_filtered = df_out_req[(df_out_req["Parsed_Date"] >= d_from) & (df_out_req["Parsed_Date"] <= d_to)].copy()
-
-        if source_col:
-            global_jhah = df_out_filtered[df_out_filtered[source_col].astype(str).str.lower().str.contains("jhah", na=False)].shape[0]
+        
+        if source_col: global_jhah = df_out_filtered[df_out_filtered[source_col].astype(str).str.lower().str.contains("jhah", na=False)].shape[0]
         global_support = len(df_out_filtered) - global_jhah
-
+        
         if expert_col:
             df_out_filtered["Norm_Expert"] = df_out_filtered[expert_col].fillna("").astype(str).apply(normalize_expert_name).str.lower()
             for exp_name, grp in df_out_filtered.groupby("Norm_Expert"):
-                if not exp_name or exp_name == "nan":
-                    continue
+                if not exp_name or exp_name == "nan": continue 
                 j_count = grp[grp[source_col].astype(str).str.lower().str.contains("jhah", na=False)].shape[0] if source_col else 0
                 out_req_dict[exp_name] = {"JHAH": j_count, "Support Req": len(grp) - j_count}
-
+                
         df_out_prev = df_out_req[(df_out_req["Parsed_Date"] >= prev_d_from) & (df_out_req["Parsed_Date"] <= prev_d_to)].copy()
-        if source_col:
-            prev_global_jhah = df_out_prev[df_out_prev[source_col].astype(str).str.lower().str.contains("jhah", na=False)].shape[0]
+        if source_col: prev_global_jhah = df_out_prev[df_out_prev[source_col].astype(str).str.lower().str.contains("jhah", na=False)].shape[0]
         prev_global_support = len(df_out_prev) - prev_global_jhah
-
+        
         if expert_col:
             df_out_prev["Norm_Expert"] = df_out_prev[expert_col].fillna("").astype(str).apply(normalize_expert_name).str.lower()
             for exp_name, grp in df_out_prev.groupby("Norm_Expert"):
-                if not exp_name or exp_name == "nan":
-                    continue
+                if not exp_name or exp_name == "nan": continue 
                 j_count = grp[grp[source_col].astype(str).str.lower().str.contains("jhah", na=False)].shape[0] if source_col else 0
                 prev_out_req_dict[exp_name] = {"JHAH": j_count, "Support Req": len(grp) - j_count}
-
-def get_deduction(sev):
-    s = str(sev).strip().lower()
-    if s == 'critical': return 5.0
-    elif s == 'major': return 2.0
-    elif s == 'medium': return 1.0
-    elif s == 'minor': return 0.5
-    return 0.0
 
 expert_quality_deductions, df_q_filtered = {}, pd.DataFrame()
 if not df_quality.empty and "Date" in df_quality.columns and "Severity" in df_quality.columns and "Expert Name" in df_quality.columns:
     df_quality['Parsed_Date'] = parse_sheet_dates(df_quality['Date']).dt.date
     df_q_filtered = df_quality[(df_quality['Parsed_Date'] >= d_from) & (df_quality['Parsed_Date'] <= d_to)].copy()
+    def get_deduction(sev):
+        s = str(sev).strip().lower()
+        if s == 'critical': return 5.0
+        elif s == 'major': return 2.0
+        elif s == 'medium': return 1.0
+        elif s == 'minor': return 0.5
+        return 0.0
     df_q_filtered['Deduction'] = df_q_filtered['Severity'].apply(get_deduction)
     df_q_filtered['Norm_Expert'] = df_q_filtered['Expert Name'].apply(normalize_expert_name).str.lower()
     df_q_filtered['Display_Expert'] = df_q_filtered['Expert Name'].apply(normalize_expert_name)
     expert_quality_deductions = df_q_filtered.groupby('Norm_Expert')['Deduction'].sum().to_dict()
 
+# ── تقسيم البونص لـ جودة وإنتاجية ──
 expert_bonus_qty, expert_bonus_qual = {}, {}
 df_b_filtered = pd.DataFrame()
 if 'df_bonus_raw' in globals() and not df_bonus_raw.empty and "Date" in df_bonus_raw.columns:
     df_bonus_raw['Parsed_Date'] = parse_sheet_dates(df_bonus_raw['Date']).dt.date
     df_b_filtered = df_bonus_raw[(df_bonus_raw['Parsed_Date'] >= d_from) & (df_bonus_raw['Parsed_Date'] <= d_to)].copy()
-
+    
     if not df_b_filtered.empty:
-        if "Bouns Score" in df_b_filtered.columns:
-            df_b_filtered.rename(columns={"Bouns Score": "Bonus Score"}, inplace=True)
+        if "Bouns Score" in df_b_filtered.columns: df_b_filtered.rename(columns={"Bouns Score": "Bonus Score"}, inplace=True)
         df_b_filtered['Bonus Score'] = pd.to_numeric(df_b_filtered['Bonus Score'], errors='coerce').fillna(0)
         df_b_filtered['Norm_Expert'] = df_b_filtered['Agent_Name'].astype(str).apply(normalize_expert_name).str.lower()
-
-        if 'Bonus Category' not in df_b_filtered.columns:
-            df_b_filtered['Bonus Category'] = 'Quantity'
-
+        
+        if 'Bonus Category' not in df_b_filtered.columns: df_b_filtered['Bonus Category'] = 'Quantity'
+        
         qual_mask = df_b_filtered['Bonus Category'].astype(str).str.lower().str.contains('quality|جودة|كواليت', na=False)
-
+        
         expert_bonus_qty = df_b_filtered[~qual_mask].groupby('Norm_Expert')['Bonus Score'].sum().to_dict()
         expert_bonus_qual = df_b_filtered[qual_mask].groupby('Norm_Expert')['Bonus Score'].sum().to_dict()
+
 
 def _get_expert_photo(agent_name):
     default_av = "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
@@ -1679,13 +1571,13 @@ def _get_expert_photo(agent_name):
             return u.get("photo")
     return default_av
 
+
+
 # ══════════════════════════════════════════════════════════════════════════════════
 #  SETTINGS / ADMIN CONTROL SINK
 # ══════════════════════════════════════════════════════════════════════════════════
 if st.session_state.page == "settings":
-    if st.button("← Back to Dashboard"):
-        st.session_state.page = "dashboard"
-        st.rerun()
+    if st.button("← Back to Dashboard"): st.session_state.page = "dashboard"; st.rerun()
     urow = st.session_state.db_users.get(me(), {})
 
     if is_admin():
@@ -1700,21 +1592,15 @@ if st.session_state.page == "settings":
                 p_bio = st.text_input("✍️ Bio / Quote", value=urow.get("bio", ""))
                 p_email = st.text_input("📧 Your Email Address", value=urow.get("personal_email", ""))
                 if st.form_submit_button("💾 Save Data", use_container_width=True):
-                    urow["grad_year"] = p_grad
-                    urow["bio"] = p_bio
-                    urow["personal_email"] = p_email
+                    urow["grad_year"] = p_grad; urow["bio"] = p_bio; urow["personal_email"] = p_email
                     update_sheet_profile(me(), urow)
-                    st.success("✅ Profile updated successfully!")
-                    time.sleep(1)
-                    st.cache_data.clear()
-                    st.rerun()
+                    st.success("✅ Profile updated successfully!"); time.sleep(1); st.cache_data.clear(); st.rerun()
             st.markdown("</div>", unsafe_allow_html=True)
 
         with atab2:
             st.markdown("### 🔔 Pending Access Requests")
             pending = [r for r in requests_list() if r["status"] == "pending"]
-            if not pending:
-                st.info("✅ No pending requests at the moment.")
+            if not pending: st.info("✅ No pending requests at the moment.")
             else:
                 for req in pending:
                     if req["type"] == "new_account":
@@ -1725,19 +1611,13 @@ if st.session_state.page == "settings":
                         with rc1:
                             if st.button("✅ Approve", key=f"apr_na_{req['id']}", use_container_width=True):
                                 add_user_to_sheet(p_data['id'], p_data['id'], "expert", p_data['name'], p_data['name'])
-                                req["status"] = "approved"
-                                _save_store()
+                                req["status"] = "approved"; _save_store()
                                 send_approval_email(p_data['email'], p_data['name'], p_data['id'], cur_user().get("display_name", "Team Leader"))
-                                st.success("Approved!")
-                                time.sleep(1)
-                                st.cache_data.clear()
-                                st.rerun()
+                                st.success("Approved!"); time.sleep(1); st.cache_data.clear(); st.rerun()
                         with rc2:
                             if st.button("❌ Deny", key=f"rej_na_{req['id']}", use_container_width=True):
                                 reject_request(req["id"])
-                                st.warning("Rejected!")
-                                time.sleep(1)
-                                st.rerun()
+                                st.warning("Rejected!"); time.sleep(1); st.rerun()
 
         with atab3:
             st.markdown("### 👥 Current Employee Management (Live on Sheet)")
@@ -1748,25 +1628,16 @@ if st.session_state.page == "settings":
                         eu_role = st.selectbox("Role", ["expert", "supervisor", "admin"], index=["expert", "supervisor", "admin"].index(u_data["role"]) if u_data["role"] in ["expert", "supervisor", "admin"] else 0)
                         eu_an = st.text_input("Agent Key Mapping", value=u_data["agent_name"] or "")
                         c_sav, c_del = st.columns([3, 1])
-                        with c_sav:
-                            saved = st.form_submit_button("💾 Update Account", use_container_width=True)
-                        with c_del:
-                            deleted = st.form_submit_button("🗑️ Delete Employee", use_container_width=True)
+                        with c_sav: saved = st.form_submit_button("💾 Update Account", use_container_width=True)
+                        with c_del: deleted = st.form_submit_button("🗑️ Delete Employee", use_container_width=True)
                     if saved:
                         update_user_role_dname_aname_sheet(uname, eu_role, eu_dn, eu_an)
-                        st.success("Updated!")
-                        time.sleep(1)
-                        st.cache_data.clear()
-                        st.rerun()
+                        st.success("Updated!"); time.sleep(1); st.cache_data.clear(); st.rerun()
                     if deleted:
-                        if uname == "admin":
-                            st.error("Cannot delete the primary admin account!")
+                        if uname == "admin": st.error("Cannot delete the primary admin account!")
                         else:
                             delete_user_from_sheet(uname)
-                            st.success("Deleted completely from Google Sheets!")
-                            time.sleep(1)
-                            st.cache_data.clear()
-                            st.rerun()
+                            st.success("Deleted completely from Google Sheets!"); time.sleep(1); st.cache_data.clear(); st.rerun()
                     st.markdown("---")
                     ph_c1, ph_c2 = st.columns([1, 3])
                     with ph_c1:
@@ -1778,25 +1649,19 @@ if st.session_state.page == "settings":
                             if st.button("💾 Save Photo to Sheet", key=f"btn_ph_{uname}", use_container_width=True):
                                 b64_uri = encode_profile_photo_b64(up_ph)
                                 if update_sheet_user_photo(uname, b64_uri):
-                                    st.success("✅ Photo uploaded & saved!")
-                                    time.sleep(1)
-                                    st.cache_data.clear()
-                                    st.rerun()
+                                    st.success("✅ Photo uploaded & saved!"); time.sleep(1); st.cache_data.clear(); st.rerun()
 
         with atab4:
             st.markdown("### 📜 System Access Logs")
             logs = st.session_state.store.get("login_logs", [])
-            if not logs:
-                st.info("✅ No login records found.")
+            if not logs: st.info("✅ No login records found.")
             else:
                 df_logs = pd.DataFrame(logs)[::-1].reset_index(drop=True)
                 st.dataframe(df_logs, use_container_width=True)
                 if st.button("🗑️ Clear Logs", use_container_width=True):
                     st.session_state.store["login_logs"] = []
                     _save_store()
-                    st.success("Logs cleared successfully!")
-                    time.sleep(1)
-                    st.rerun()
+                    st.success("Logs cleared successfully!"); time.sleep(1); st.rerun()
     else:
         with st.form("exp_profile_edit"):
             st.subheader("📋 Edit Profile")
@@ -1804,14 +1669,9 @@ if st.session_state.page == "settings":
             p_bio = st.text_input("✍️ Bio / Quote", value=urow.get("bio", ""))
             p_email = st.text_input("📧 Your Email Address", value=urow.get("personal_email", ""))
             if st.form_submit_button("💾 Save", use_container_width=True):
-                urow["grad_year"] = p_grad
-                urow["bio"] = p_bio
-                urow["personal_email"] = p_email
+                urow["grad_year"] = p_grad; urow["bio"] = p_bio; urow["personal_email"] = p_email
                 update_sheet_profile(me(), urow)
-                st.success("Saved!")
-                time.sleep(1)
-                st.cache_data.clear()
-                st.rerun()
+                st.success("Saved!"); time.sleep(1); st.cache_data.clear(); st.rerun()
     st.stop()
 
 # ══════════════════════════════════════════════════════════════════════════════════
@@ -1821,6 +1681,7 @@ def generate_pptx_summary(d_from_str, d_to_str, total_val, avg_per_day_val, ok_v
     try:
         from pptx import Presentation
         from pptx.util import Inches, Pt
+        from pptx.enum.text import PP_ALIGN
         from pptx.dml.color import RGBColor
         from io import BytesIO
 
@@ -1835,8 +1696,7 @@ def generate_pptx_summary(d_from_str, d_to_str, total_val, avg_per_day_val, ok_v
         table_shape = slide_kpi.shapes.add_table(6, 4, Inches(0.5), Inches(1.5), Inches(9), Inches(3.2)).table
         for i in range(4):
             table_shape.cell(0, i).text = "Metric Descriptor" if i % 2 == 0 else "System Value"
-            table_shape.cell(0, i).fill.solid()
-            table_shape.cell(0, i).fill.fore_color.rgb = RGBColor(37, 99, 235)
+            table_shape.cell(0, i).fill.solid(); table_shape.cell(0, i).fill.fore_color.rgb = RGBColor(37, 99, 235)
             table_shape.cell(0, i).text_frame.paragraphs[0].font.color.rgb = RGBColor(255, 255, 255)
             table_shape.cell(0, i).text_frame.paragraphs[0].font.bold = True
         metrics = [
@@ -1852,8 +1712,7 @@ def generate_pptx_summary(d_from_str, d_to_str, total_val, avg_per_day_val, ok_v
             table_shape.cell(r, c+1).text = str(m_val)
             table_shape.cell(r, c+1).text_frame.paragraphs[0].font.bold = True
             c += 2
-            if c >= 4:
-                c, r = 0, r + 1
+            if c >= 4: c, r = 0, r + 1
 
         slide_rt = prs.slides.add_slide(prs.slide_layouts[5])
         slide_rt.shapes.title.text = "2. Service Resolution Speed (TAT) by Request Type"
@@ -1862,8 +1721,7 @@ def generate_pptx_summary(d_from_str, d_to_str, total_val, avg_per_day_val, ok_v
         headers_rt = ["Request Category Type", "Handled Volume Shares", "Percentage Split (%)"]
         for idx, text in enumerate(headers_rt):
             table_rt.cell(0, idx).text = text
-            table_rt.cell(0, idx).fill.solid()
-            table_rt.cell(0, idx).fill.fore_color.rgb = RGBColor(15, 23, 42)
+            table_rt.cell(0, idx).fill.solid(); table_rt.cell(0, idx).fill.fore_color.rgb = RGBColor(15, 23, 42)
             table_rt.cell(0, idx).text_frame.paragraphs[0].font.color.rgb = RGBColor(255, 255, 255)
         for r_idx, (rt_name, rt_count) in enumerate(list(req_counts_dict.items())[:8]):
             table_rt.cell(r_idx + 1, 0).text = str(rt_name)
@@ -1875,11 +1733,9 @@ def generate_pptx_summary(d_from_str, d_to_str, total_val, avg_per_day_val, ok_v
         if not hic_df.empty:
             rows_hic = min(7, len(hic_df) + 1)
             table_hic = slide_hic.shapes.add_table(rows_hic, 2, Inches(0.5), Inches(1.5), Inches(9), Inches(rows_hic * 0.5)).table
-            table_hic.cell(0, 0).text = "Insurance Provider"
-            table_hic.cell(0, 1).text = "Resolved Tickets Volume"
-            for i in range(2):
-                table_hic.cell(0, i).fill.solid()
-                table_hic.cell(0, i).fill.fore_color.rgb = RGBColor(13, 148, 136)
+            table_hic.cell(0, 0).text = "Insurance Provider"; table_hic.cell(0, 1).text = "Resolved Tickets Volume"
+            for i in range(2): 
+                table_hic.cell(0, i).fill.solid(); table_hic.cell(0, i).fill.fore_color.rgb = RGBColor(13, 148, 136)
                 table_hic.cell(0, i).text_frame.paragraphs[0].font.color.rgb = RGBColor(255, 255, 255)
             for r_idx, row in hic_df.head(6).reset_index(drop=True).iterrows():
                 table_hic.cell(r_idx + 1, 0).text = str(row.get("HIC", "Unknown"))
@@ -1890,12 +1746,11 @@ def generate_pptx_summary(d_from_str, d_to_str, total_val, avg_per_day_val, ok_v
         if not hrs_df.empty:
             peak_row = hrs_df.loc[hrs_df['Volume'].idxmax()]
             tx = slide_hr.shapes.add_textbox(Inches(0.5), Inches(1.5), Inches(9), Inches(4)).text_frame
-            tx.add_paragraph().text = "• Total Operational Workload Curves tracked over full 24-Hour cycles."
+            tx.add_paragraph().text = f"• Total Operational Workload Curves tracked over full 24-Hour cycles."
             tx.add_paragraph().text = f"• Busiest Hourly Traffic Peak discovered at: {peak_row.name if hasattr(peak_row, 'name') else 'Peak hour'} with a massive surge volume."
             tx.add_paragraph().text = f"• Average Response Speed (FRT) during hourly shifts: {hrs_df['AR'].mean():.1f} minutes."
-            tx.add_paragraph().text = "• Systemic Bottlenecks are mitigated via the updated Overlapping Schedule Matrix."
-            for p in tx.paragraphs:
-                p.font.size = Pt(16)
+            tx.add_paragraph().text = f"• Systemic Bottlenecks are mitigated via the updated Overlapping Schedule Matrix."
+            for p in tx.paragraphs: p.font.size = Pt(16)
 
         slide_wl = prs.slides.add_slide(prs.slide_layouts[5])
         slide_wl.shapes.title.text = "5. Daily Workload & Resource Capacity Efficiency"
@@ -1903,9 +1758,8 @@ def generate_pptx_summary(d_from_str, d_to_str, total_val, avg_per_day_val, ok_v
             tx = slide_wl.shapes.add_textbox(Inches(0.5), Inches(1.5), Inches(9), Inches(4)).text_frame
             tx.add_paragraph().text = f"• Average Workload Ratio across selected cycle: {daily_vol_df['Tickets per Agent'].mean():.1f} tickets per Expert daily."
             tx.add_paragraph().text = f"• Maximum surge Workload tracked at: {daily_vol_df['Tickets per Agent'].max():.1f} requests/agent."
-            tx.add_paragraph().text = "• Agent Schedule Status: Linked directly to 'Working Days' Live Roster Matrix."
-            for p in tx.paragraphs:
-                p.font.size = Pt(16)
+            tx.add_paragraph().text = f"• Agent Schedule Status: Linked directly to 'Working Days' Live Roster Matrix."
+            for p in tx.paragraphs: p.font.size = Pt(16)
 
         slide_team = prs.slides.add_slide(prs.slide_layouts[5])
         slide_team.shapes.title.text = "6. Team Performance Leaderboard Scorecard Matrix"
@@ -1915,8 +1769,7 @@ def generate_pptx_summary(d_from_str, d_to_str, total_val, avg_per_day_val, ok_v
             table_team = slide_team.shapes.add_table(rows, 8, Inches(0.5), Inches(1.5), Inches(9), Inches(rows * 0.45)).table
             for c_idx, col_name in enumerate(cols_to_show):
                 table_team.cell(0, c_idx).text = str(col_name).replace('% Achievement from Target', 'Target %').replace('Tickets Count', 'Tickets').replace('Emails Count', 'Emails')
-                table_team.cell(0, c_idx).fill.solid()
-                table_team.cell(0, c_idx).fill.fore_color.rgb = RGBColor(15, 23, 42)
+                table_team.cell(0, c_idx).fill.solid(); table_team.cell(0, c_idx).fill.fore_color.rgb = RGBColor(15, 23, 42)
                 table_team.cell(0, c_idx).text_frame.paragraphs[0].font.color.rgb = RGBColor(255, 255, 255)
                 table_team.cell(0, c_idx).text_frame.paragraphs[0].font.bold = True
             for r_idx, row in sc_g.reset_index(drop=True).iterrows():
@@ -1932,144 +1785,215 @@ def generate_pptx_summary(d_from_str, d_to_str, total_val, avg_per_day_val, ok_v
         return None, f"An error occurred while generating presentation: {str(e)}"
 
 # ══════════════════════════════════════════════════════════════════════════════════
-#  SHARED RANKING & SCORECARD HELPER (CONSISTENT ACROSS LONG & SHORT PERIODS)
-# ══════════════════════════════════════════════════════════════════════════════════
-def build_ranked_scorecard(df_period, roster_counts, out_req_map, bonus_qty_map, bonus_qual_map, qual_ded_map, period_adjs, target_val):
-    df_sc = df_period[df_period["Assigned By"].astype(str).str.strip().str.lower().isin([x.lower() for x in OFFICIAL_EXPERTS])].copy()
-    sc = pd.DataFrame({"Expert": OFFICIAL_EXPERTS})
-    if not df_sc.empty:
-        df_sc["Assigned By"] = df_sc["Assigned By"].astype(str).str.strip().str.lower().map({x.lower(): x for x in OFFICIAL_EXPERTS})
-        df_sc["_email_int"] = df_sc["Is Email"].fillna(False).astype(int)
-        df_sc["_reopen_int"] = df_sc["Is Reopen"].fillna(False).astype(int)
-        grp = df_sc.groupby("Assigned By")
-        stats = pd.DataFrame(index=grp.groups.keys())
-        stats["Tickets Count"] = grp["Request ID"].count()
-        stats["Emails Count"] = grp["_email_int"].sum()
-        stats["Reopen Rate"] = (grp["_reopen_int"].sum() / stats["Tickets Count"].replace(0, 1)) * 100.0
-        stats["_Service_Time_val"] = grp["Request Take (min)"].mean() if "Request Take (min)" in df_sc.columns else 0.0
-        stats["_AFR_val"] = grp["Response Take (min)"].mean() if "Response Take (min)" in df_sc.columns else 0.0
-        sc = sc.merge(stats, left_on="Expert", right_index=True, how="left")
-    else:
-        sc["Tickets Count"] = 0
-        sc["Emails Count"] = 0
-        sc["Reopen Rate"] = 0.0
-        sc["_Service_Time_val"] = 0.0
-        sc["_AFR_val"] = 0.0
-
-    sc["Tickets Count"] = sc["Tickets Count"].fillna(0).astype(int)
-    sc["Emails Count"] = sc["Emails Count"].fillna(0).astype(int)
-    sc["Reopen Rate"] = sc["Reopen Rate"].fillna(0.0).astype(float).round(1)
-    sc["_Service_Time_val"] = sc["_Service_Time_val"].fillna(0.0)
-    sc["_AFR_val"] = sc["_AFR_val"].fillna(0.0)
-
-    sc["Tickets Count"] = sc.apply(lambda row: int(row["Tickets Count"]) + int(period_adjs.get(str(row["Expert"]).strip(), 0)), axis=1)
-
-    sc["Working Days"] = sc["Expert"].apply(lambda x: int(roster_counts.get(x, {}).get("wd", 0)))
-    sc["Off Days"] = sc["Expert"].apply(lambda x: int(roster_counts.get(x, {}).get("off", 0)))
-    sc["Annual Leaves"] = sc["Expert"].apply(lambda x: int(roster_counts.get(x, {}).get("ann", 0)))
-    sc["Casual Leaves"] = sc["Expert"].apply(lambda x: int(roster_counts.get(x, {}).get("cas", 0)))
-    sc["Sick Leaves"] = sc["Expert"].apply(lambda x: int(roster_counts.get(x, {}).get("sick", 0)))
-    sc["AFR"] = sc["_AFR_val"].apply(fmt_m)
-    sc["Service Time"] = sc["_Service_Time_val"].apply(fmt_m)
-    sc["JHAH Requests"] = sc.apply(lambda row: int(float(out_req_map.get(str(row["Expert"]).strip().lower(), {}).get("JHAH", 0) or 0)), axis=1)
-    sc["Support Requests"] = sc.apply(lambda row: int(float(out_req_map.get(str(row["Expert"]).strip().lower(), {}).get("Support Req", 0) or 0)), axis=1)
-
-    total_cases = (
-        pd.to_numeric(sc["Tickets Count"], errors='coerce').fillna(0)
-        + pd.to_numeric(sc["JHAH Requests"], errors='coerce').fillna(0)
-        + pd.to_numeric(sc["Support Requests"], errors='coerce').fillna(0)
-    )
-    sc["_total_cases"] = total_cases
-
-    # Active filter: keep experts with working days > 0 or cases > 0
-    sc = sc[(pd.to_numeric(sc["Working Days"], errors='coerce').fillna(0) > 0) | (sc["_total_cases"] > 0)].copy()
-
-    # Fallback working days if roster has 0 working days for a long/historical range but tickets exist
-    if not df_sc.empty and "Date Only" in df_sc.columns:
-        active_days_map = df_sc.dropna(subset=["Date Only"]).groupby("Assigned By")["Date Only"].nunique().to_dict()
-    else:
-        active_days_map = {}
-
-    def _eff_wd(row):
-        wd = int(pd.to_numeric(row["Working Days"], errors='coerce') or 0)
-        if wd > 0:
-            return wd
-        act_d = int(active_days_map.get(row["Expert"], 0) or 0)
-        return max(1, act_d)
-
-    sc["_eff_wd"] = sc.apply(_eff_wd, axis=1)
-    sc["Cases/Day"] = (pd.to_numeric(sc["_total_cases"], errors='coerce').fillna(0) / sc["_eff_wd"].replace(0, 1)).round(1)
-
-    mean_cases_val = float(sc["Cases/Day"].mean()) if not sc["Cases/Day"].empty else 0.0
-    if pd.isna(mean_cases_val):
-        mean_cases_val = 0.0
-
-    def get_ach(val):
-        try:
-            v = float(val)
-        except Exception:
-            return 0.0
-        if target_val > 0:
-            return round((v / target_val) * 100.0, 2)
-        if mean_cases_val > 0:
-            return round((v / mean_cases_val) * 100.0, 2)
-        return 0.0
-
-    _official_rank_idx = {name.lower(): idx for idx, name in enumerate(OFFICIAL_EXPERTS)}
-    sc["Qty Bonus"] = sc["Expert"].apply(lambda x: float(bonus_qty_map.get(str(x).strip().lower(), 0.0)))
-    sc["Qual Bonus"] = sc["Expert"].apply(lambda x: float(bonus_qual_map.get(str(x).strip().lower(), 0.0)))
-    sc["Bonus Score"] = sc["Qty Bonus"] + sc["Qual Bonus"]
-
-    sc["_ach_num"] = sc["Cases/Day"].apply(get_ach).astype(float) + sc["Qty Bonus"]
-    sc["_qual_num"] = 100.0 - sc["Expert"].apply(lambda x: float(qual_ded_map.get(str(x).strip().lower(), 0.0))) + sc["Qual Bonus"]
-    sc["_inc_num"] = sc.apply(
-        lambda row: min(2500.0 * (float(row["_ach_num"]) / 100.0), 2500.0) + (600.0 * (float(row["_qual_num"]) / 100.0)),
-        axis=1
-    )
-
-    # Composite Rank Score without saturation cap so long periods preserve clear separation
-    def _rank_score(row):
-        ach_v = float(row["_ach_num"])
-        qual_v = float(row["_qual_num"])
-        cpd_v = float(row["Cases/Day"])
-        cpd_norm = min(cpd_v * 2.0, 100.0)
-        return round((0.60 * ach_v) + (0.30 * qual_v) + (0.10 * cpd_norm), 4)
-
-    sc["% Achievement from Target"] = sc["_ach_num"].apply(lambda v: f"{float(v):.1f}%")
-    sc["Service Quality"] = sc["_qual_num"].apply(lambda v: f"{float(v):.1f}%")
-    sc["Prospected Incentive"] = sc["_inc_num"].apply(lambda v: f"{float(v):,.0f} EGP")
-
-    if not sc.empty:
-        sc["_rank_score"] = sc.apply(_rank_score, axis=1)
-        sc["_sort_cpd"] = pd.to_numeric(sc["Cases/Day"], errors="coerce").fillna(0.0)
-        sc["_sort_tix"] = pd.to_numeric(sc["Tickets Count"], errors="coerce").fillna(0).astype(int)
-        sc["_sort_afr"] = pd.to_numeric(sc["_AFR_val"], errors="coerce").fillna(999999.0)
-        sc["_sort_roster_ord"] = sc["Expert"].apply(lambda x: _official_rank_idx.get(str(x).strip().lower(), 999))
-        sc.sort_values(
-            by=["_rank_score", "_ach_num", "_qual_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
-            ascending=[False, False, False, False, False, True, True, True],
-            kind="mergesort",
-            inplace=True,
-        )
-        sc.insert(0, "Rank", [str(i) for i in range(1, len(sc) + 1)])
-        sc.drop(
-            columns=["_inc_num", "_qual_num", "_ach_num", "_rank_score", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "_total_cases", "_eff_wd", "Qty Bonus", "Qual Bonus"],
-            inplace=True,
-            errors="ignore"
-        )
-    else:
-        sc.insert(0, "Rank", [])
-
-    cols_sc = ["Rank"] + [col for col in sc.columns if col != "Rank"]
-    return sc[cols_sc], df_sc, mean_cases_val
-
-# ══════════════════════════════════════════════════════════════════════════════════
 #  DASHBOARD MAIN MODULE
 # ══════════════════════════════════════════════════════════════════════════════════
 run_overrides = _load_store().get("overrides", {})
 global_settings = run_overrides.get("GLOBAL_SETTINGS", {})
 global_target = float(global_settings.get("GLOBAL_TARGET", 0))
 global_sla_afr = float(global_settings.get("SLA_AFR", 15.0))
+
+def resolve_effective_target(d_start, d_end, overrides_store, fallback_global_target):
+    """Resolves daily target across [d_start, d_end] using saved period targets if present,
+    falling back to GLOBAL_TARGET. Returns (weighted_target, has_explicit_target, coverage_pct, source_desc)."""
+    s_dt = pd.to_datetime(d_start).date()
+    e_dt = pd.to_datetime(d_end).date()
+    total_days = max(1, (e_dt - s_dt).days + 1)
+
+    period_entries = []
+    raw_pt = overrides_store.get("period_targets")
+    if isinstance(raw_pt, list):
+        for item in raw_pt:
+            try:
+                f_d = pd.to_datetime(item.get("from")).date()
+                t_d = pd.to_datetime(item.get("to")).date()
+                tg = float(item.get("target", 0))
+                if tg > 0 and f_d <= t_d:
+                    period_entries.append((f_d, t_d, tg))
+            except Exception:
+                continue
+    elif isinstance(raw_pt, dict):
+        for k, v in raw_pt.items():
+            try:
+                parts = str(k).split("_")
+                if len(parts) == 2:
+                    f_d = pd.to_datetime(parts[0]).date()
+                    t_d = pd.to_datetime(parts[1]).date()
+                    tg = float(v)
+                    if tg > 0 and f_d <= t_d:
+                        period_entries.append((f_d, t_d, tg))
+            except Exception:
+                continue
+
+    if period_entries:
+        period_entries.sort(key=lambda x: ((x[1] - x[0]).days, -x[2]))
+        day_targets = []
+        covered_days = 0
+        cur_d = s_dt
+        while cur_d <= e_dt:
+            matched_tg = None
+            for f_d, t_d, tg in period_entries:
+                if f_d <= cur_d <= t_d:
+                    matched_tg = tg
+                    break
+            if matched_tg is not None:
+                day_targets.append(matched_tg)
+                covered_days += 1
+            elif fallback_global_target and fallback_global_target > 0:
+                day_targets.append(float(fallback_global_target))
+            cur_d += timedelta(days=1)
+
+        if day_targets:
+            eff_t = float(np.mean(day_targets))
+            cov_pct = (covered_days / total_days) * 100.0
+            return eff_t, True, cov_pct, f"Period Targets ({cov_pct:.0f}% days covered)"
+
+    if fallback_global_target and float(fallback_global_target) > 0:
+        return float(fallback_global_target), True, 100.0, f"Global Target ({float(fallback_global_target):.1f}/day)"
+
+    return 0.0, False, 0.0, "No Target Configured"
+
+effective_target, has_explicit_target, target_cov_pct, target_source_desc = resolve_effective_target(
+    d_from, d_to, run_overrides, global_target
+)
+
+
+def compute_period_avg_metrics(df_tickets, df_q_all, df_b_all, roster_df, out_req_df, overrides_store, d_start, d_end, target_val):
+    """Returns ({exp_lower: qual_val}, {exp_lower: ach_val}, {exp_lower: inc_val}, is_multi_month)."""
+    s_dt = pd.to_datetime(d_start).date()
+    e_dt = pd.to_datetime(d_end).date()
+    # Build month buckets (YYYY-MM) covered by [s_dt, e_dt]
+    month_buckets = []
+    cur_m = s_dt.replace(day=1)
+    while cur_m <= e_dt:
+        m_start = max(s_dt, cur_m)
+        if cur_m.month == 12:
+            next_m = cur_m.replace(year=cur_m.year + 1, month=1, day=1)
+        else:
+            next_m = cur_m.replace(month=cur_m.month + 1, day=1)
+        m_end = min(e_dt, next_m - timedelta(days=1))
+        if m_start <= m_end:
+            month_buckets.append((m_start, m_end, f"{m_start.year:04d}-{m_start.month:02d}"))
+        cur_m = next_m
+
+    is_multi_month = len(month_buckets) > 1
+    if not is_multi_month:
+        return None, None, None, False
+
+    qual_lists = {e.lower(): [] for e in OFFICIAL_EXPERTS}
+    ach_lists = {e.lower(): [] for e in OFFICIAL_EXPERTS}
+    inc_lists = {e.lower(): [] for e in OFFICIAL_EXPERTS}
+
+    q_df_prep = pd.DataFrame()
+    if df_q_all is not None and not df_q_all.empty and "Date" in df_q_all.columns and "Severity" in df_q_all.columns and "Expert Name" in df_q_all.columns:
+        q_df_prep = df_q_all.copy()
+        q_df_prep["_pdate"] = parse_sheet_dates(q_df_prep["Date"]).dt.date
+        def _sev_d(sev):
+            s = str(sev).strip().lower()
+            if s == "critical": return 5.0
+            elif s == "major": return 2.0
+            elif s == "medium": return 1.0
+            elif s == "minor": return 0.5
+            return 0.0
+        q_df_prep["_ded"] = q_df_prep["Severity"].apply(_sev_d)
+        q_df_prep["_nexp"] = q_df_prep["Expert Name"].apply(normalize_expert_name).str.lower()
+
+    b_df_prep = pd.DataFrame()
+    if df_b_all is not None and not df_b_all.empty and "Date" in df_b_all.columns:
+        b_df_prep = df_b_all.copy()
+        b_df_prep["_pdate"] = parse_sheet_dates(b_df_prep["Date"]).dt.date
+        b_col = "Bonus Score" if "Bonus Score" in b_df_prep.columns else ("Bouns Score" if "Bouns Score" in b_df_prep.columns else None)
+        if b_col:
+            b_df_prep["_bval"] = pd.to_numeric(b_df_prep[b_col], errors="coerce").fillna(0.0)
+            b_df_prep["_nexp"] = b_df_prep["Agent_Name"].astype(str).apply(normalize_expert_name).str.lower()
+            b_cat = b_df_prep["Bonus Category"] if "Bonus Category" in b_df_prep.columns else pd.Series("Quantity", index=b_df_prep.index)
+            b_df_prep["_is_qual"] = b_cat.astype(str).str.lower().str.contains("quality|جودة|كواليت", na=False)
+        else:
+            b_df_prep = pd.DataFrame()
+
+    out_df_prep = pd.DataFrame()
+    out_src_col = None
+    out_exp_col = None
+    if out_req_df is not None and not out_req_df.empty:
+        d_c = next((c for c in out_req_df.columns if "date" in c.lower() or "تاريخ" in c or "time" in c.lower() or "يوم" in c), None)
+        out_src_col = next((c for c in out_req_df.columns if "source" in c.lower() or "مصدر" in c), None)
+        out_exp_col = next((c for c in out_req_df.columns if "expert" in c.lower() or "agent" in c.lower() or "اسم" in c), None)
+        if d_c and out_exp_col:
+            out_df_prep = out_req_df.copy()
+            out_df_prep["_pdate"] = parse_sheet_dates(out_df_prep[d_c]).dt.date
+            out_df_prep["_nexp"] = out_df_prep[out_exp_col].fillna("").astype(str).apply(normalize_expert_name).str.lower()
+
+    for m_s, m_e, _ in month_buckets:
+        m_rost = get_roster_stats(roster_df, m_s, m_e)
+        m_tix_df = df_tickets[(df_tickets["Date Only"] >= m_s) & (df_tickets["Date Only"] <= m_e)] if not df_tickets.empty else pd.DataFrame()
+        m_tix_cnt = {}
+        if not m_tix_df.empty:
+            for k, v in m_tix_df.groupby(m_tix_df["Assigned By"].astype(str).str.strip().str.lower())["Request ID"].count().items():
+                m_tix_cnt[str(k)] = int(v)
+
+        m_q_ded = {}
+        if not q_df_prep.empty:
+            sub_q = q_df_prep[(q_df_prep["_pdate"] >= m_s) & (q_df_prep["_pdate"] <= m_e)]
+            if not sub_q.empty:
+                m_q_ded = sub_q.groupby("_nexp")["_ded"].sum().to_dict()
+
+        m_b_qty, m_b_qual = {}, {}
+        if not b_df_prep.empty:
+            sub_b = b_df_prep[(b_df_prep["_pdate"] >= m_s) & (b_df_prep["_pdate"] <= m_e)]
+            if not sub_b.empty:
+                m_b_qty = sub_b[~sub_b["_is_qual"]].groupby("_nexp")["_bval"].sum().to_dict()
+                m_b_qual = sub_b[sub_b["_is_qual"]].groupby("_nexp")["_bval"].sum().to_dict()
+
+        m_out = {}
+        if not out_df_prep.empty:
+            sub_o = out_df_prep[(out_df_prep["_pdate"] >= m_s) & (out_df_prep["_pdate"] <= m_e)]
+            if not sub_o.empty:
+                for n_e, grp in sub_o.groupby("_nexp"):
+                    if not n_e or n_e == "nan": continue
+                    j_c = grp[grp[out_src_col].astype(str).str.lower().str.contains("jhah", na=False)].shape[0] if out_src_col else 0
+                    m_out[n_e] = j_c + (len(grp) - j_c)
+
+        # Daily manual adjustments for this month slice
+        m_adj = {exp: 0 for exp in OFFICIAL_EXPERTS}
+        if "daily_adjustments" in overrides_store:
+            tmp_d = m_s
+            while tmp_d <= m_e:
+                day_a = overrides_store["daily_adjustments"].get(tmp_d.strftime("%Y-%m-%d"), {})
+                for ag, val in day_a.items():
+                    if ag in m_adj: m_adj[ag] += int(val)
+                tmp_d += timedelta(days=1)
+
+        month_cpds = {}
+        for exp in OFFICIAL_EXPERTS:
+            el = exp.lower()
+            wd = m_rost.get(exp, {}).get("wd", 0)
+            tix = m_tix_cnt.get(el, 0) + m_adj.get(exp, 0)
+            tot_c = tix + m_out.get(el, 0)
+            if wd > 0 or tot_c > 0:
+                month_cpds[el] = tot_c / max(1, wd)
+
+        m_mean_cpd = 0.0
+
+        for exp in OFFICIAL_EXPERTS:
+            el = exp.lower()
+            wd = m_rost.get(exp, {}).get("wd", 0)
+            tix = m_tix_cnt.get(el, 0) + m_adj.get(exp, 0)
+            tot_c = tix + m_out.get(el, 0)
+            if wd <= 0 and tot_c <= 0:
+                continue
+            cpd = tot_c / max(1, wd)
+            base_ach = (cpd / target_val * 100.0) if target_val > 0 else ((cpd / m_mean_cpd * 100.0) if m_mean_cpd > 0 else 0.0)
+            ach_m = base_ach + float(m_b_qty.get(el, 0.0))
+            qual_m = 100.0 - float(m_q_ded.get(el, 0.0)) + float(m_b_qual.get(el, 0.0))
+            inc_m = min(2500.0 * (ach_m / 100.0), 2500.0) + (600.0 * (qual_m / 100.0))
+
+            ach_lists[el].append(ach_m)
+            qual_lists[el].append(qual_m)
+            inc_lists[el].append(inc_m)
+
+    avg_q = {k: float(np.mean(v)) for k, v in qual_lists.items() if v}
+    avg_a = {k: float(np.mean(v)) for k, v in ach_lists.items() if v}
+    avg_i = {k: float(np.mean(v)) for k, v in inc_lists.items() if v}
+    return avg_q, avg_a, avg_i, True
 
 def get_period_adjustments(d_start, d_end):
     adjs = {exp: 0 for exp in OFFICIAL_EXPERTS}
@@ -2080,10 +2004,10 @@ def get_period_adjustments(d_start, d_end):
             d_str = curr_d.strftime("%Y-%m-%d")
             day_adjs = run_overrides["daily_adjustments"].get(d_str, {})
             for ag, v in day_adjs.items():
-                if ag in adjs:
-                    adjs[ag] += v
+                if ag in adjs: adjs[ag] += v
             curr_d += timedelta(days=1)
     return adjs
+
 
 caption_text = f"{d_from} ({DAYS_AR.get(pd.to_datetime(d_from).day_name(), '')})" if d_from == d_to else f"{d_from}  →  {d_to}"
 shift_badge = quick_shift if "quick_shift" in locals() else "All Day (24h)"
@@ -2108,29 +2032,20 @@ if is_admin() and st.checkbox("🔍 كشف الطلبات غير المعروف�
     st.dataframe(df_raw[df_raw["Request Type"] == "Unknown Type"])
 
 tabs_list = ["📈 Operational Insights"]
-if is_admin():
-    tabs_list.extend(["🏪 Stores Analysis", "🔮 Workload Forecast", "👥 Team Performance & KPIs", "✏️ Manual Overrides", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison", "✉️ Motivation & Daily Emails"])
-elif st.session_state.role == "expert":
-    tabs_list.extend(["🏪 Stores Analysis", "👥 Team Performance & KPIs", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison"])
+if is_admin(): tabs_list.extend(["🏪 Stores Analysis", "🔮 Workload Forecast", "👥 Team Performance & KPIs", "✏️ Manual Overrides", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison", "✉️ Motivation & Daily Emails"])
+elif st.session_state.role == "expert": tabs_list.extend(["🏪 Stores Analysis", "👥 Team Performance & KPIs", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison"])
 
 tabs = st.tabs(tabs_list)
 
-# ── TAB 1 — Operational Insights ────────────────────────────────────────────────
+# ── TAB 1 — Operational Insights ────────────────────────────
 with tabs[0]:
     c1, c2 = st.columns(2)
-    with c1:
-        esc = st.checkbox("🔥 Escalated Cases Only", value=False, key="t1_esc")
-    with c2:
-        nesc = st.checkbox("🟢 Non-Escalated Cases Only", value=False, key="t1_nesc")
+    with c1: esc  = st.checkbox("🔥 Escalated Cases Only",    value=False, key="t1_esc")
+    with c2: nesc = st.checkbox("🟢 Non-Escalated Cases Only", value=False, key="t1_nesc")
 
-    dfm = df.copy()
-    dfm_prev = df_prev_all.copy()
-    if esc and not nesc:
-        dfm = dfm[dfm["Is Email"] == True]
-        dfm_prev = dfm_prev[dfm_prev["Is Email"] == True]
-    elif nesc and not esc:
-        dfm = dfm[dfm["Is Email"] == False]
-        dfm_prev = dfm_prev[dfm_prev["Is Email"] == False]
+    dfm = df.copy(); dfm_prev = df_prev_all.copy()
+    if esc and not nesc: dfm = dfm[dfm["Is Email"] == True]; dfm_prev = dfm_prev[dfm_prev["Is Email"] == True]
+    elif nesc and not esc: dfm = dfm[dfm["Is Email"] == False]; dfm_prev = dfm_prev[dfm_prev["Is Email"] == False]
 
     global_period_adjs = get_period_adjustments(d_from, d_to)
     global_adj_total = sum(int(v) for v in global_period_adjs.values()) if not esc and not nesc else 0
@@ -2139,27 +2054,27 @@ with tabs[0]:
     global_prev_adj_total = sum(int(v) for v in global_prev_adjs.values()) if not esc and not nesc else 0
 
     total = len(dfm) + global_adj_total
-    ss = dfm["Status"].astype(str).str.strip()
-    ok = dfm[ss.str.contains("Closed", na=False, case=False) & ~ss.str.contains("issue", na=False, case=False)].shape[0] + global_adj_total
+    ss    = dfm["Status"].astype(str).str.strip()
+    ok    = dfm[ss.str.contains("Closed", na=False, case=False) & ~ss.str.contains("issue", na=False, case=False)].shape[0] + global_adj_total
     issue = dfm[ss.str.contains("Closed", na=False, case=False) & ss.str.contains("issue", na=False, case=False)].shape[0]
-
+    
     curr_afr_val = dfm["Response Take (min)"].mean() if "Response Take (min)" in dfm.columns and not dfm.empty else 0
     curr_tat_val = dfm["Request Take (min)"].mean() if "Request Take (min)" in dfm.columns and not dfm.empty else 0
-
+    
     ok_pct = (ok / total * 100) if total > 0 else 0
     issue_pct = (issue / total * 100) if total > 0 else 0
     stores_count = dfm[dfm["Store ID"] != "Unknown"]["Store ID"].nunique() if not dfm.empty else 0
     status_actions_sum = int(dfm["Status Count"].sum()) if not dfm.empty else 0
     curr_avg_per_day = (total + global_jhah + global_support) / delta_days if delta_days > 0 else 0
-
+    
     prev_total = len(dfm_prev) + global_prev_adj_total
-    ss_prev = dfm_prev["Status"].astype(str).str.strip()
-    prev_ok = dfm_prev[ss_prev.str.contains("Closed", na=False, case=False) & ~ss_prev.str.contains("issue", na=False, case=False)].shape[0] + global_prev_adj_total
+    ss_prev    = dfm_prev["Status"].astype(str).str.strip()
+    prev_ok    = dfm_prev[ss_prev.str.contains("Closed", na=False, case=False) & ~ss_prev.str.contains("issue", na=False, case=False)].shape[0] + global_prev_adj_total
     prev_issue = dfm_prev[ss_prev.str.contains("Closed", na=False, case=False) & ss_prev.str.contains("issue", na=False, case=False)].shape[0]
-
+    
     prev_afr_val = dfm_prev["Response Take (min)"].mean() if "Response Take (min)" in dfm_prev.columns and not dfm_prev.empty else 0
-    prev_tat_val = dfm_prev["Request Take (min)"].mean() if "Request Take (min)" in dfm_prev_all.columns and not dfm_prev_all.empty else 0
-
+    prev_tat_val = dfm_prev["Request Take (min)"].mean() if "Request Take (min)" in df_prev_all.columns and not df_prev_all.empty else 0
+    
     prev_ok_pct = (prev_ok / prev_total * 100) if prev_total > 0 else 0
     prev_issue_pct = (prev_issue / prev_total * 100) if prev_total > 0 else 0
     prev_stores_count = dfm_prev[dfm_prev["Store ID"] != "Unknown"]["Store ID"].nunique() if not dfm_prev.empty else 0
@@ -2169,18 +2084,19 @@ with tabs[0]:
     chg_total = calc_change(total, prev_total)
     chg_stores = calc_change(stores_count, prev_stores_count)
     chg_actions = calc_change(status_actions_sum, prev_status_actions_sum)
-    chg_ok = ok_pct - prev_ok_pct
-    chg_issue = issue_pct - prev_issue_pct
+    chg_ok = ok_pct - prev_ok_pct  
+    chg_issue = issue_pct - prev_issue_pct 
     chg_avg_per_day = calc_change(curr_avg_per_day, prev_avg_per_day)
     chg_afr = calc_change(curr_afr_val, prev_afr_val)
     chg_tat = calc_change(curr_tat_val, prev_tat_val)
-
+    
     reopened_count = dfm["Is Reopen"].sum() if "Is Reopen" in dfm.columns else 0
     reopen_pct = (reopened_count / total * 100) if total > 0 else 0
     prev_reopened_count = dfm_prev["Is Reopen"].sum() if "Is Reopen" in dfm_prev.columns else 0
     prev_reopen_pct = (prev_reopened_count / prev_total * 100) if prev_total > 0 else 0
     chg_reopen = reopen_pct - prev_reopen_pct
 
+    # Compute mini daily sparklines for KPI cards
     if not dfm.empty and "Date Only" in dfm.columns:
         _sp_grp = dfm.groupby("Date Only")
         _sp_vol = _sp_grp["Request ID"].count().tolist()[-14:]
@@ -2193,21 +2109,22 @@ with tabs[0]:
 
     r1c1, r1c2, r1c3, r1c4, r1c5, r1c6 = st.columns(6)
     r2c1, r2c2, r2c3, r2c4, r2c5 = st.columns(5)
-
-    r1c1.markdown(kpi_colored("Tickets Count", f"{total:,}", "card-primary", chg_total, neutral=True, icon="🎫", spark=_sp_vol), unsafe_allow_html=True)
-    r1c2.markdown(kpi_colored("Total Actions", f"{status_actions_sum:,}", "card-neutral", chg_actions, neutral=True, icon="⚡", spark=_sp_act), unsafe_allow_html=True)
-    r1c3.markdown(kpi_colored("Closed Completed", f"{ok:,} <span style='font-size:1.0rem; opacity:0.75;'>({ok_pct:.1f}%)</span>", "card-success", chg_ok, icon="✅"), unsafe_allow_html=True)
-    r1c4.markdown(kpi_colored("Closed with Issue", f"{issue:,} <span style='font-size:1.0rem; opacity:0.75;'>({issue_pct:.1f}%)</span>", "card-danger", chg_issue, inverse=True, icon="⚠️"), unsafe_allow_html=True)
+    
+    r1c1.markdown(kpi_colored("Tickets Count",      f"{total:,}", "card-primary", chg_total, neutral=True, icon="🎫", spark=_sp_vol),     unsafe_allow_html=True)
+    r1c2.markdown(kpi_colored("Total Actions",      f"{status_actions_sum:,}", "card-neutral", chg_actions, neutral=True, icon="⚡", spark=_sp_act),  unsafe_allow_html=True)
+    r1c3.markdown(kpi_colored("Closed Completed",   f"{ok:,} <span style='font-size:1.0rem; opacity:0.75;'>({ok_pct:.1f}%)</span>",    "card-success", chg_ok, icon="✅"), unsafe_allow_html=True)
+    r1c4.markdown(kpi_colored("Closed with Issue", f"{issue:,} <span style='font-size:1.0rem; opacity:0.75;'>({issue_pct:.1f}%)</span>", "card-danger", chg_issue, inverse=True, icon="⚠️"),     unsafe_allow_html=True)
     r1c5.markdown(kpi_colored("Reopen Rate", f"{int(reopened_count):,} <span style='font-size:1.0rem; opacity:0.75;'>({reopen_pct:.1f}%)</span>", "card-danger", chg_reopen, inverse=True, icon="🔄", spark=_sp_reopen), unsafe_allow_html=True)
-    r1c6.markdown(kpi_colored("AFR (Avg Response)", fmt_m(curr_afr_val), "card-neutral", chg_afr, inverse=True, icon="⏱️", spark=_sp_afr), unsafe_allow_html=True)
-
-    r2c1.markdown(kpi_colored("Avg Service (TAT)", fmt_m(curr_tat_val), "card-neutral", chg_tat, inverse=True, icon="🚀", spark=_sp_tat), unsafe_allow_html=True)
-    r2c2.markdown(kpi_colored("Stores Served", f"{stores_count:,}", "card-neutral", chg_stores, neutral=True, icon="🏪"), unsafe_allow_html=True)
+    r1c6.markdown(kpi_colored("AFR (Avg Response)", fmt_m(curr_afr_val), "card-neutral", chg_afr, inverse=True, icon="⏱️", spark=_sp_afr),       unsafe_allow_html=True)
+    
+    r2c1.markdown(kpi_colored("Avg Service (TAT)", fmt_m(curr_tat_val),        "card-neutral", chg_tat, inverse=True, icon="🚀", spark=_sp_tat),       unsafe_allow_html=True)
+    r2c2.markdown(kpi_colored("Stores Served",      f"{stores_count:,}", "card-neutral", chg_stores, neutral=True, icon="🏪"),  unsafe_allow_html=True)
     r2c3.markdown(kpi_colored("JHAH Requests", f"{global_jhah:,}", "card-neutral", neutral=True, icon="🏥"), unsafe_allow_html=True)
     r2c4.markdown(kpi_colored("Support Requests", f"{global_support:,}", "card-neutral", neutral=True, icon="🛟"), unsafe_allow_html=True)
-    r2c5.markdown(kpi_colored("Avg Requests / Day", f"{curr_avg_per_day:.1f}", "card-neutral", chg_avg_per_day, neutral=True, icon="📈", spark=_sp_vol), unsafe_allow_html=True)
+    r2c5.markdown(kpi_colored("Avg Requests / Day",  f"{curr_avg_per_day:.1f}", "card-neutral", chg_avg_per_day, neutral=True, icon="📈", spark=_sp_vol), unsafe_allow_html=True)
     st.write("")
 
+    # ── 0A. OFF-HOURS AFR EXCLUSION IMPACT CARD (BEFORE VS. AFTER) ──
     if "exclude_afr_window" in locals() and exclude_afr_window and not dfm.empty and "_Raw Response Take (min)" in dfm.columns:
         _raw_s = dfm["_Raw Response Take (min)"].dropna()
         _new_s = dfm["Response Take (min)"].dropna()
@@ -2247,6 +2164,7 @@ with tabs[0]:
             </div>
             """, unsafe_allow_html=True)
 
+    # ── 0B. MVP SPOTLIGHT (بطل آخر يوم عمل) ──
     if not dfm.empty and "Date Only" in dfm.columns:
         _latest_day = dfm["Date Only"].dropna().max()
         if pd.notna(_latest_day):
@@ -2291,7 +2209,7 @@ with tabs[0]:
                 </div>
                 """, unsafe_allow_html=True)
     st.write("")
-
+    
     if is_admin():
         with st.expander("🛠️ System Debug Info (Admin Only)"):
             st.code(f"df_out_req Shape: {df_out_req.shape}")
@@ -2307,97 +2225,62 @@ with tabs[0]:
         req_pct = (req_counts / len(dfm) * 100).round(1)
         dfm_work = dfm.copy()
         dfm_work["Response Tier"] = dfm_work["Response Take (min)"].apply(assign_time_tier)
-        dfm_work["Service Tier"] = dfm_work["Request Take (min)"].apply(assign_time_tier)
+        dfm_work["Service Tier"]  = dfm_work["Request Take (min)"].apply(assign_time_tier)
         bar_palette = ["#1e40af", "#3b82f6", "#0ea5e9", "#0284c7", "#0d9488", "#14b8a6", "#475569", "#64748b", "#8b5cf6", "#a855f7"]
         bar_labels, bar_values, bar_counts = list(req_pct.index), list(req_pct.values), [int(x) for x in req_counts.values]
-        bar_colors = [bar_palette[i % len(bar_palette)] for i in range(len(req_pct))]
-
+        bar_colors  = [bar_palette[i % len(bar_palette)] for i in range(len(req_pct))]
+        
+        # ── حساب المقارنة مع الشهر السابق للرسم البياني ──
         try:
             prev_m_from_rt = (pd.to_datetime(d_from) - pd.DateOffset(months=1)).date()
             prev_m_to_rt = (pd.to_datetime(d_to) - pd.DateOffset(months=1)).date()
             df_prev_m_rt = df_raw[(df_raw["Date Only"] >= prev_m_from_rt) & (df_raw["Date Only"] <= prev_m_to_rt)].copy()
-            if esc and not nesc:
-                df_prev_m_rt = df_prev_m_rt[df_prev_m_rt["Is Email"] == True]
-            elif nesc and not esc:
-                df_prev_m_rt = df_prev_m_rt[df_prev_m_rt["Is Email"] == False]
+            if esc and not nesc: df_prev_m_rt = df_prev_m_rt[df_prev_m_rt["Is Email"] == True]
+            elif nesc and not esc: df_prev_m_rt = df_prev_m_rt[df_prev_m_rt["Is Email"] == False]
             prev_req_counts = df_prev_m_rt['Request Type'].value_counts() if not df_prev_m_rt.empty else pd.Series(dtype=int)
-        except Exception:
+        except:
             prev_req_counts = pd.Series(dtype=int)
-
+            
         bar_trends = []
         for rt in bar_labels:
             c_val = req_counts.get(rt, 0)
             p_val = prev_req_counts.get(rt, 0)
             diff = c_val - p_val
-            if pd.isna(p_val) or p_val == 0:
-                bar_trends.append("")
-            elif diff > 0:
-                bar_trends.append(f"▲ (+{int(diff)})")
-            elif diff < 0:
-                bar_trends.append(f"▼ ({int(diff)})")
-            else:
-                bar_trends.append("")
-
+            if pd.isna(p_val) or p_val == 0: bar_trends.append("")
+            elif diff > 0: bar_trends.append(f"▲ (+{int(diff)})")
+            elif diff < 0: bar_trends.append(f"▼ ({int(diff)})")
+            else: bar_trends.append("")
+        # ---------------------------------------------------
+        
         SB_COLORS = {
-            "Response Time": "#3b82f6", "Service Resolution": "#0ea5e9",
+            "Response Time": "#3b82f6", "Service Resolution": "#0ea5e9", 
             "Under 5 Mins": "#10b981", "5-10 Mins": "#22c55e", "10-15 Mins": "#84cc16",
             "15-30 Mins": "#f59e0b", "30-45 Mins": "#f97316", "45-60 Mins": "#ef4444", "Over 1 Hour": "#991b1b"
         }
         tier_order = ["Under 5 Mins", "5-10 Mins", "10-15 Mins", "15-30 Mins", "30-45 Mins", "45-60 Mins", "Over 1 Hour"]
-        sb_payloads = {}
-
+        sb_payloads = {}   
+        
         for rt in ["All Types"] + bar_labels:
-            if rt == "All Types":
-                sub, use_response = dfm_work.copy(), True
-            else:
-                sub, use_response = dfm_work[dfm_work["Request Type"] == rt].copy(), False
-            if sub.empty:
-                sb_payloads[rt] = {"ids": [], "labels": [], "parents": [], "values": [], "colors": []}
-                continue
+            if rt == "All Types": sub, use_response = dfm_work.copy(), True
+            else: sub, use_response = dfm_work[dfm_work["Request Type"] == rt].copy(), False
+            if sub.empty: sb_payloads[rt] = {"ids": [], "labels": [], "parents": [], "values": [], "colors": []}; continue
             ids, lbl, par, val, col = [], [], [], [], []
             if use_response:
                 rd, sd = sub.groupby("Response Tier").size(), sub.groupby("Service Tier").size()
                 if rd.sum() > 0:
-                    ids.append("Response Time")
-                    lbl.append("Response Time")
-                    par.append("")
-                    val.append(int(rd.sum()))
-                    col.append(SB_COLORS["Response Time"])
+                    ids.append("Response Time"); lbl.append("Response Time"); par.append(""); val.append(int(rd.sum())); col.append(SB_COLORS["Response Time"])
                     for tier in tier_order:
-                        if rd.get(tier, 0) > 0:
-                            ids.append(f"RT_{tier}")
-                            lbl.append(tier)
-                            par.append("Response Time")
-                            val.append(int(rd.get(tier, 0)))
-                            col.append(SB_COLORS.get(tier, "#cbd5e1"))
+                        if rd.get(tier, 0) > 0: ids.append(f"RT_{tier}"); lbl.append(tier); par.append("Response Time"); val.append(int(rd.get(tier, 0))); col.append(SB_COLORS.get(tier, "#cbd5e1"))
                 if sd.sum() > 0:
-                    ids.append("Service Resolution")
-                    lbl.append("Service Resolution")
-                    par.append("")
-                    val.append(int(sd.sum()))
-                    col.append(SB_COLORS["Service Resolution"])
+                    ids.append("Service Resolution"); lbl.append("Service Resolution"); par.append(""); val.append(int(sd.sum())); col.append(SB_COLORS["Service Resolution"])
                     for tier in tier_order:
-                        if sd.get(tier, 0) > 0:
-                            ids.append(f"SR_{tier}")
-                            lbl.append(tier)
-                            par.append("Service Resolution")
-                            val.append(int(sd.get(tier, 0)))
-                            col.append(SB_COLORS.get(tier, "#cbd5e1"))
+                        if sd.get(tier, 0) > 0: ids.append(f"SR_{tier}"); lbl.append(tier); par.append("Service Resolution"); val.append(int(sd.get(tier, 0))); col.append(SB_COLORS.get(tier, "#cbd5e1"))
             else:
                 sd = sub.groupby("Service Tier").size()
                 if sd.sum() > 0:
-                    ids.append("Service Resolution")
-                    lbl.append("Service Resolution")
-                    par.append("")
-                    val.append(int(sd.sum()))
-                    col.append(SB_COLORS["Service Resolution"])
+                    ids.append("Service Resolution"); lbl.append("Service Resolution"); par.append(""); val.append(int(sd.sum())); col.append(SB_COLORS["Service Resolution"])
                     for tier in tier_order:
-                        if sd.get(tier, 0) > 0:
-                            ids.append(f"SR_{tier}")
-                            lbl.append(tier)
-                            par.append("Service Resolution")
-                            val.append(int(sd.get(tier, 0)))
-                            col.append(SB_COLORS.get(tier, "#cbd5e1"))
+                        if sd.get(tier, 0) > 0: ids.append(f"SR_{tier}"); lbl.append(tier); par.append("Service Resolution"); val.append(int(sd.get(tier, 0))); col.append(SB_COLORS.get(tier, "#cbd5e1"))
             sb_payloads[rt] = {"ids": ids, "labels": lbl, "parents": par, "values": val, "colors": col}
 
         import json as _json
@@ -2495,62 +2378,54 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
     if not df_raw.empty:
         st.markdown("### ⏳ Ticket Volume, FRT & TAT over Daily Hours")
         df_flow_strict = df_raw[(df_raw["Date Only"] >= d_from) & (df_raw["Date Only"] <= d_to)].copy()
-        if esc and not nesc:
-            df_flow_strict = df_flow_strict[df_flow_strict["Is Email"] == True]
-        elif nesc and not esc:
-            df_flow_strict = df_flow_strict[df_flow_strict["Is Email"] == False]
-
+        if esc and not nesc: df_flow_strict = df_flow_strict[df_flow_strict["Is Email"] == True]
+        elif nesc and not esc: df_flow_strict = df_flow_strict[df_flow_strict["Is Email"] == False]
+            
         hrs = df_flow_strict.groupby("Hour").agg(
-            Volume=("Request ID", "count"),
-            AR=("Response Take (min)", "mean"),
+            Volume=("Request ID", "count"), 
+            AR=("Response Take (min)" , "mean"),
             ST=("Request Take (min)", "mean")
         ).reset_index().set_index("Hour").reindex(range(24)).fillna(0).reset_index()
-
+        
         hrs["Hour Label"] = ["12 AM" if h == 0 else ("12 PM" if h == 12 else (f"{h} AM" if h < 12 else f"{h - 12} PM")) for h in hrs["Hour"]]
         hrs["Avg_Vol"] = hrs["Volume"] / max(1, delta_days)
-
+        
         fig_r = make_subplots(specs=[[{"secondary_y": True}]])
         fig_r.add_trace(go.Scatter(x=hrs["Hour Label"], y=hrs["Volume"], name="Volume", fill="tozeroy", line=dict(color="#3b82f6", width=2), customdata=hrs["Avg_Vol"], hovertemplate="Volume: %{y} (Avg: %{customdata:.1f}/day)<extra></extra>"), secondary_y=False)
         fig_r.add_trace(go.Scatter(x=hrs["Hour Label"], y=hrs["AR"], name="FRT (Avg Response)", mode="lines+markers", line=dict(color="#10b981", width=3, shape="spline"), hovertemplate="FRT: %{y:.1f} min<extra></extra>"), secondary_y=True)
         fig_r.add_trace(go.Scatter(x=hrs["Hour Label"], y=hrs["ST"], name="TAT (Avg Service)", mode="lines+markers", line=dict(color="#f59e0b", width=3, shape="spline"), hovertemplate="TAT: %{y:.1f} min<extra></extra>"), secondary_y=True)
         fig_r.update_layout(**THEME, margin=dict(l=10, r=10, t=55, b=10), height=550, hovermode="x unified", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
-        fig_r.update_yaxes(title_text="Volume (Tickets)", secondary_y=False)
-        fig_r.update_yaxes(title_text="Time (min)", secondary_y=True)
+        fig_r.update_yaxes(title_text="Volume (Tickets)", secondary_y=False); fig_r.update_yaxes(title_text="Time (min)", secondary_y=True)
         st.plotly_chart(fig_r, use_container_width=True)
 
         st.divider()
         st.markdown("### 📅 Daily Volume & Schedule Workload Analysis")
         st.markdown("""<div style="text-align: left; font-size: 1.1rem; margin-bottom: 1rem; color: #475569;"><strong>Agent Workload Indicator (Tickets per Agent):</strong><br><span style="display: inline-block; margin-right: 15px;"><span style="display:inline-block; width:14px; height:14px; background-color:#3b82f6; border-radius:3px; vertical-align:middle; margin-right:6px; margin-bottom:2px;"></span>Optimal (≤55)</span><span style="display: inline-block; margin-right: 15px;"><span style="display:inline-block; width:14px; height:14px; background-color:#eab308; border-radius:3px; vertical-align:middle; margin-right:6px; margin-bottom:2px;"></span>Moderate (56-60)</span><span style="display: inline-block; margin-right: 15px;"><span style="display:inline-block; width:14px; height:14px; background-color:#f97316; border-radius:3px; vertical-align:middle; margin-right:6px; margin-bottom:2px;"></span>High (61-63)</span><span style="display: inline-block; margin-right: 15px;"><span style="display:inline-block; width:14px; height:14px; background-color:#ef4444; border-radius:3px; vertical-align:middle; margin-right:6px; margin-bottom:2px;"></span>Severe (64-70)</span><span style="display: inline-block;"><span style="display:inline-block; width:14px; height:14px; background-color:#991b1b; border-radius:3px; vertical-align:middle; margin-right:6px; margin-bottom:2px;"></span>Excessive (>70)</span></div>""", unsafe_allow_html=True)
-
+        
         df_workload = df_raw[(df_raw["Date Only"] >= d_from) & (df_raw["Date Only"] <= d_to)].copy()
-        if esc and not nesc:
-            df_workload = df_workload[df_workload["Is Email"] == True]
-        elif nesc and not esc:
-            df_workload = df_workload[df_workload["Is Email"] == False]
-        dfm_shift = df_workload.copy()
-        dfm_shift["Shift Date"] = dfm_shift["Date Only"]
+        if esc and not nesc: df_workload = df_workload[df_workload["Is Email"] == True]
+        elif nesc and not esc: df_workload = df_workload[df_workload["Is Email"] == False]
+        dfm_shift = df_workload.copy(); dfm_shift["Shift Date"] = dfm_shift["Date Only"]
         daily_vol = dfm_shift.groupby("Shift Date").agg(Total_Tickets=("Request ID", "count")).reset_index()
-
+        
         roster_date_map = {}
         if not df_roster.empty:
             for col in df_roster.columns:
                 col_date = parse_col_date_header(col)
                 if col_date:
                     roster_date_map[col_date] = col
-
+        
         tracked_ids = [str(v).strip().lower() for v in EXPERT_ID_MAP.values()]
         def get_scheduled_agents(target_date):
-            if target_date not in roster_date_map or df_roster.empty:
-                return -1
+            if target_date not in roster_date_map or df_roster.empty: return -1 
             col_name = roster_date_map[target_date]
             working_count = 0
             for _, row in df_roster.iterrows():
                 if any(tid in " ".join([str(x).strip().lower() for x in row.values]) for tid in tracked_ids):
                     cell_val = str(row.get(col_name, "")).strip().lower()
-                    if cell_val and cell_val not in EXCLUSION_LIST:
-                        working_count += 1
+                    if cell_val and cell_val not in EXCLUSION_LIST: working_count += 1
             return working_count
-
+        
         daily_vol["Scheduled_Agents"] = daily_vol["Shift Date"].apply(get_scheduled_agents)
         active_df = dfm_shift[dfm_shift["Assigned By"].isin(OFFICIAL_EXPERTS)].groupby("Shift Date").agg(Actual_Agents=("Assigned By", "nunique")).reset_index()
         daily_vol = pd.merge(daily_vol, active_df, on="Shift Date", how="left")
@@ -2561,14 +2436,13 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
         daily_vol["Day Name"] = daily_vol["Date DT"].dt.day_name()
         DAY_COLORS = {"Saturday": "#64748b", "Sunday": "#1e40af", "Monday": "#2563eb", "Tuesday": "#3b82f6", "Wednesday": "#0ea5e9", "Thursday": "#0284c7", "Friday": "#475569"}
         daily_vol["Date Label"] = daily_vol.apply(lambda r: f"{r['Date DT'].strftime('%b %d')}<br><span style='color:{DAY_COLORS.get(r['Day Name'], '#1e293b')}'><b>({r['Day Name']})</b></span>", axis=1)
-        daily_vol["Color"] = np.select([daily_vol["Tickets per Agent"] > 70, daily_vol["Tickets per Agent"] > 63, daily_vol["Tickets per Agent"] > 60, daily_vol["Tickets per Agent"] > 55], ["#991b1b", "#ef4444", "#f97316", "#eab308"], default="#3b82f6")
-
+        daily_vol["Color"] = np.select([daily_vol["Tickets per Agent"] > 70, daily_vol["Tickets per Agent"] > 63, daily_vol["Tickets per Agent"] > 60, daily_vol["Tickets per Agent"] > 55], ["#991b1b", "#ef4444", "#f97316", "#eab308"], default="#3b82f6") 
+        
         fig_d = make_subplots(specs=[[{"secondary_y": True}]])
         fig_d.add_trace(go.Bar(x=daily_vol["Date Label"], y=daily_vol["Total_Tickets"], text=daily_vol["Total_Tickets"], textposition='auto', marker_color=daily_vol["Color"], name="Total Tickets", showlegend=False, hovertemplate="<b>%{x}</b><br>Tickets: %{y}<extra></extra>"), secondary_y=False)
         fig_d.add_trace(go.Scatter(x=daily_vol["Date Label"], y=daily_vol["Tickets per Agent"], name="Tickets per Agent (Workload)", mode="lines+markers+text", text=daily_vol["Tickets per Agent"], textposition="top center", line=dict(color="#475569", width=3, shape="spline"), marker=dict(size=8, color="#1e293b"), hovertemplate="<b>%{x}</b><br>Tickets/Agent: %{y}<br>Scheduled Agents: %{customdata}<extra></extra>", customdata=daily_vol["Active_Agents"]), secondary_y=True)
         fig_d.update_layout(**THEME, margin=dict(l=10, r=10, t=55, b=10), height=480, xaxis_title="", hovermode="x unified", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
-        fig_d.update_yaxes(title_text="Total Tickets Count", secondary_y=False)
-        fig_d.update_yaxes(title_text="Workload Ratio (Tickets/Agent)", secondary_y=True)
+        fig_d.update_yaxes(title_text="Total Tickets Count", secondary_y=False); fig_d.update_yaxes(title_text="Workload Ratio (Tickets/Agent)", secondary_y=True)
         st.plotly_chart(fig_d, use_container_width=True)
 
         st.write("")
@@ -2577,20 +2451,17 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
             with st.container(border=True):
                 st.markdown("#### 🏥 Health Insurance (HIC) Distribution")
                 df_hic_strict = df_raw[(df_raw["Date Only"] >= d_from) & (df_raw["Date Only"] <= d_to)].copy()
-                if esc and not nesc:
-                    df_hic_strict = df_hic_strict[df_hic_strict["Is Email"] == True]
-                elif nesc and not esc:
-                    df_hic_strict = df_hic_strict[df_hic_strict["Is Email"] == False]
-
+                if esc and not nesc: df_hic_strict = df_hic_strict[df_hic_strict["Is Email"] == True]
+                elif nesc and not esc: df_hic_strict = df_hic_strict[df_hic_strict["Is Email"] == False]
+                
                 hic_counts = pd.DataFrame()
                 if not df_hic_strict.empty:
-                    hic_counts = df_hic_strict.groupby("HIC").agg(Volume=("Request ID", "count")).reset_index().sort_values(by="Volume", ascending=False)
+                    hic_counts = df_hic_strict.groupby("HIC").agg(Volume=("Request ID", "count")).reset_index().sort_values(by="Volume", ascending=False) 
                     fig_hic = px.bar(hic_counts, x="HIC", y="Volume", text="Volume", color_discrete_sequence=["#2563eb"], labels={"Volume": "Tickets Count", "HIC": "Insurance Provider"})
                     fig_hic.update_traces(textposition="outside", hovertemplate="<b>%{x}</b><br>Tickets Resolved: %{y:,}<extra></extra>")
                     fig_hic.update_layout(**THEME, margin=dict(l=10, r=10, t=30, b=10), height=420, xaxis_title="", yaxis_title="Volume", xaxis_tickangle=-35, showlegend=False)
                     st.plotly_chart(fig_hic, use_container_width=True)
-                else:
-                    st.info("No insurance (HIC) records available for this period.")
+                else: st.info("No insurance (HIC) records available for this period.")
 
         with bento_c2:
             with st.container(border=True):
@@ -2600,20 +2471,20 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                         Avg_TAT_min=("Request Take (min)", "mean"),
                         Volume=("Request ID", "count")
                     ).reset_index()
-
+                    
                     rt_tat_df["Avg_TAT_hr"] = rt_tat_df["Avg_TAT_min"] / 60.0
                     rt_tat_df = rt_tat_df.sort_values(by="Avg_TAT_hr", ascending=False)
                     rt_tat_df = rt_tat_df[rt_tat_df["Volume"] > 0]
-
+                    
                     if not rt_tat_df.empty:
                         color_palette = ["#1e40af", "#3b82f6", "#0ea5e9", "#0284c7", "#0d9488", "#14b8a6", "#475569", "#64748b", "#8b5cf6", "#a855f7"]
-
+                        
                         fig_rt_tat = px.bar(
-                            rt_tat_df,
-                            x="Request Type",
-                            y="Avg_TAT_hr",
+                            rt_tat_df, 
+                            x="Request Type", 
+                            y="Avg_TAT_hr", 
                             text=rt_tat_df["Avg_TAT_hr"].round(1).astype(str) + "h",
-                            color="Request Type",
+                            color="Request Type", 
                             color_discrete_sequence=color_palette,
                             labels={"Avg_TAT_hr": "Avg TAT (Hours)", "Request Type": "Request Category"}
                         )
@@ -2622,21 +2493,17 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                             **THEME, margin=dict(l=10, r=10, t=30, b=10), height=420, xaxis_title="", yaxis_title="Avg TAT (Hours)", xaxis_tickangle=-35, showlegend=False
                         )
                         st.plotly_chart(fig_rt_tat, use_container_width=True)
-                    else:
-                        st.info("No TAT data available for the selected filters.")
+                    else: st.info("No TAT data available for the selected filters.")
 
+    # ── 2. SHIFT VS. SHIFT COMPARISON (3 CLINIC SHIFTS) ──
     st.write("")
     with st.container(border=True):
         st.markdown("#### 🌓 Shift vs. Shift Performance Comparison (مقارنة الشيفتات الثلاثة)")
         _df_sh = df_raw[(df_raw["Date Only"] >= d_from) & (df_raw["Date Only"] <= d_to)].copy()
-        if sel_hic and not _df_sh.empty:
-            _df_sh = _df_sh[_df_sh["HIC"].isin(sel_hic)]
-        if sel_req_type and not _df_sh.empty:
-            _df_sh = _df_sh[_df_sh["Request Type"].isin(sel_req_type)]
-        if esc and not nesc:
-            _df_sh = _df_sh[_df_sh["Is Email"] == True]
-        elif nesc and not esc:
-            _df_sh = _df_sh[_df_sh["Is Email"] == False]
+        if sel_hic and not _df_sh.empty: _df_sh = _df_sh[_df_sh["HIC"].isin(sel_hic)]
+        if sel_req_type and not _df_sh.empty: _df_sh = _df_sh[_df_sh["Request Type"].isin(sel_req_type)]
+        if esc and not nesc: _df_sh = _df_sh[_df_sh["Is Email"] == True]
+        elif nesc and not esc: _df_sh = _df_sh[_df_sh["Is Email"] == False]
 
         if not _df_sh.empty:
             def _map_clinic_shift(h):
@@ -2703,6 +2570,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
         else:
             st.info("لا توجد بيانات متاحة لمقارنة الشيفتات في هذه الفترة.")
 
+    # ── 3. SLA BREACH RADAR ──
     st.write("")
     with st.container(border=True):
         st.markdown(f"#### 🚨 SLA Breach Radar (تأخيرات الرد فوق {int(global_sla_afr)} دقيقة)")
@@ -2758,7 +2626,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                 q_status = st.multiselect("Status", sorted(dfm["Status"].dropna().unique()), key="live_q_status")
             with ex_c3:
                 q_agent = st.multiselect("Agent", sorted(dfm["Assigned By"].dropna().unique()), key="live_q_agent") if is_admin() else []
-
+            
             df_exp = dfm.copy()
             if q_search.strip():
                 s_term = q_search.strip().lower()
@@ -2771,7 +2639,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                 df_exp = df_exp[df_exp["Status"].isin(q_status)]
             if q_agent:
                 df_exp = df_exp[df_exp["Assigned By"].isin(q_agent)]
-
+                
             st.caption(f"Showing {len(df_exp):,} matching tickets")
             _exp_base_cols = ["Request ID", "Request Date", "Store ID", "HIC", "Request Type", "Status", "Assigned By", "Response Take (min)", "Request Take (min)", "Is Reopen"] if is_admin() else ["Request ID", "Request Date", "Store ID", "HIC", "Request Type", "Status", "Response Take (min)", "Request Take (min)", "Is Reopen"]
             cols_show = [c for c in _exp_base_cols if c in df_exp.columns]
@@ -2789,30 +2657,93 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
             st.info("No tickets match the current filters.")
 
     if is_admin():
-        st.divider()
-        st.markdown("#### 📥 Export Operational Report")
+        st.divider(); st.markdown("#### 📥 Export Operational Report")
         c_exp1, c_exp2 = st.columns(2)
         with c_exp1:
             base_metrics = [{"Metric": "Tickets Count", "Value": total}, {"Metric": "Stores Served", "Value": stores_count}, {"Metric": "Total Actions", "Value": status_actions_sum}, {"Metric": "Closed Completed", "Value": ok}, {"Metric": "Closed with Issue", "Value": issue}, {"Metric": "Avg Requests / Day", "Value": round(curr_avg_per_day, 1)}, {"Metric": "AFR", "Value": fmt_m(curr_afr_val)}, {"Metric": "TAT", "Value": fmt_m(curr_tat_val)}, {"Metric": "JHAH Requests", "Value": global_jhah}, {"Metric": "Support Requests", "Value": global_support}]
             if not dfm.empty:
                 base_metrics.append({"Metric": "--- AVG REQUESTS PER WEEKDAY ---", "Value": ""})
                 avg_per_weekday = dfm.groupby(['Date Only', 'Day Name']).size().reset_index(name='Tickets').groupby('Day Name')['Tickets'].mean().round(1)
-                for d in ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']:
-                    base_metrics.append({"Metric": f"Avg Requests ({d})", "Value": avg_per_weekday.get(d, 0)})
+                for d in ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']: base_metrics.append({"Metric": f"Avg Requests ({d})", "Value": avg_per_weekday.get(d, 0)})
                 base_metrics.append({"Metric": "--- REQUEST TYPES BREAKDOWN ---", "Value": ""})
                 has_tat = "Request Take (min)" in dfm.columns
                 rt_tat = dfm.groupby("Request Type")["Request Take (min)"].mean() if has_tat else pd.Series(dtype=float)
-                for rt_name, rt_count in req_counts.items():
-                    base_metrics.append({"Metric": f"Type: {rt_name}", "Value": f"{rt_count} Requests ({req_pct[rt_name]}%) | Avg TAT: {fmt_m(rt_tat.get(rt_name, 0)) if has_tat else '00:00:00'}"})
+                for rt_name, rt_count in req_counts.items(): base_metrics.append({"Metric": f"Type: {rt_name}", "Value": f"{rt_count} Requests ({req_pct[rt_name]}%) | Avg TAT: {fmt_m(rt_tat.get(rt_name, 0)) if has_tat else '00:00:00'}"})
             st.download_button("📥 Download Operational Summary (CSV)", pd.DataFrame(base_metrics).to_csv(index=False).encode('utf-8-sig'), f"Operational_Summary_{d_from}_to_{d_to}.csv", "text/csv", use_container_width=True)
         with c_exp2:
+            df_sc_g = df[df["Assigned By"].astype(str).str.strip().str.lower().isin([x.lower() for x in OFFICIAL_EXPERTS])].copy()
+            sc_g = pd.DataFrame({"Expert": OFFICIAL_EXPERTS})
+            if not df_sc_g.empty:
+                df_sc_g["Assigned By"] = df_sc_g["Assigned By"].astype(str).str.strip().str.lower().map({x.lower(): x for x in OFFICIAL_EXPERTS})
+                df_sc_g["_email_int"] = df_sc_g["Is Email"].fillna(False).astype(int)
+                grp_g = df_sc_g.groupby("Assigned By")
+                stats_g = pd.DataFrame(index=grp_g.groups.keys())
+                stats_g["Tickets Count"] = grp_g["Request ID"].count()
+                stats_g["Emails Count"] = grp_g["_email_int"].sum()
+                sc_g = sc_g.merge(stats_g, left_on="Expert", right_index=True, how="left")
+            else:
+                sc_g["Tickets Count"] = 0; sc_g["Emails Count"] = 0
+                
+            sc_g["Tickets Count"] = sc_g["Tickets Count"].fillna(0).astype(int)
+            sc_g["Emails Count"] = sc_g["Emails Count"].fillna(0).astype(int)
+            
             period_adjs_g = run_overrides.get(PERIOD_KEY, {}).get("agent_adjustments", {})
-            sc_g, _, _ = build_ranked_scorecard(
-                df, curr_roster_counts, out_req_dict,
-                expert_bonus_qty, expert_bonus_qual, expert_quality_deductions,
-                period_adjs_g, global_target
+            sc_g["Tickets Count"] = sc_g.apply(lambda row: row["Tickets Count"] + int(period_adjs_g.get(str(row["Expert"]).strip(), 0)), axis=1)
+            sc_g["Working Days"] = sc_g["Expert"].apply(lambda x: curr_roster_counts.get(x, {}).get("wd", 0))
+            sc_g["JHAH Requests"] = sc_g.apply(lambda row: int(float(out_req_dict.get(str(row["Expert"]).strip().lower(), {}).get("JHAH", 0) or 0)), axis=1)
+            sc_g["Support Requests"] = sc_g.apply(lambda row: int(float(out_req_dict.get(str(row["Expert"]).strip().lower(), {}).get("Support Req", 0) or 0)), axis=1)
+            
+            total_cases_g = pd.to_numeric(sc_g["Tickets Count"], errors='coerce').fillna(0) + pd.to_numeric(sc_g["JHAH Requests"], errors='coerce').fillna(0) + pd.to_numeric(sc_g["Support Requests"], errors='coerce').fillna(0)
+            sc_g["Cases/Day"] = (total_cases_g / pd.to_numeric(sc_g["Working Days"], errors='coerce').fillna(0).replace(0, 1)).round(1)
+            
+            mean_cases_g = float(sc_g["Cases/Day"].mean()) if not sc_g["Cases/Day"].empty else 0.0
+            if pd.isna(mean_cases_g): mean_cases_g = 0.0
+            
+            def get_ach_g(val):
+                try: v = float(val)
+                except: return "0.0"
+                if effective_target > 0: return f"{(v / effective_target * 100):.1f}"
+                return "0.0"
+                
+            _official_rank_idx_g = {name.lower(): idx for idx, name in enumerate(OFFICIAL_EXPERTS)}
+            sc_g["Qty Bonus"] = sc_g["Expert"].apply(lambda x: float(expert_bonus_qty.get(str(x).strip().lower(), 0.0)))
+            sc_g["Qual Bonus"] = sc_g["Expert"].apply(lambda x: float(expert_bonus_qual.get(str(x).strip().lower(), 0.0)))
+            
+            sc_g["Bonus Score"] = sc_g["Qty Bonus"] + sc_g["Qual Bonus"]
+            _avg_qg_map, _avg_ag_map, _avg_ig_map, _is_multi_mg = compute_period_avg_metrics(
+                df_sc_g, df_quality, df_bonus_raw if "df_bonus_raw" in globals() else pd.DataFrame(),
+                df_roster, df_out_req, run_overrides, d_from, d_to, effective_target
             )
-
+            if _is_multi_mg:
+                sc_g["_ach_num_g"] = sc_g["Expert"].apply(lambda x: float(_avg_ag_map.get(str(x).strip().lower(), float(get_ach_g(sc_g.loc[sc_g["Expert"] == x, "Cases/Day"].iloc[0])))))
+                sc_g["_qual_num_g"] = sc_g["Expert"].apply(lambda x: float(_avg_qg_map.get(str(x).strip().lower(), 100.0 - float(expert_quality_deductions.get(str(x).strip().lower(), 0.0)) + float(expert_bonus_qual.get(str(x).strip().lower(), 0.0)))))
+                sc_g["_inc_num_g"] = sc_g["Expert"].apply(lambda x: float(_avg_ig_map.get(str(x).strip().lower(), 0.0)))
+            else:
+                sc_g["_ach_num_g"] = sc_g["Cases/Day"].apply(get_ach_g).astype(float) + sc_g["Qty Bonus"]
+                sc_g["_qual_num_g"] = 100.0 - sc_g["Expert"].apply(lambda x: float(expert_quality_deductions.get(str(x).strip().lower(), 0.0))) + sc_g["Qual Bonus"]
+                sc_g["_inc_num_g"] = sc_g.apply(
+                    lambda row: min(2500.0 * (float(row["_ach_num_g"]) / 100.0), 2500.0) + (600.0 * (float(row["_qual_num_g"]) / 100.0)),
+                    axis=1
+                )
+            sc_g["% Achievement from Target"] = sc_g["_ach_num_g"].apply(lambda v: f"{float(v):.1f}%")
+            sc_g["Service Quality"] = sc_g["_qual_num_g"].apply(lambda v: f"{float(v):.1f}%")
+            sc_g["Prospected Incentive"] = sc_g["_inc_num_g"].apply(lambda v: f"{float(v):,.0f} EGP")
+            
+            sc_g["_sort_cpd"] = pd.to_numeric(sc_g["Cases/Day"], errors="coerce").fillna(0.0)
+            sc_g["_sort_tix"] = pd.to_numeric(sc_g["Tickets Count"], errors="coerce").fillna(0).astype(int)
+            sc_g["_sort_roster_ord"] = sc_g["Expert"].apply(lambda x: _official_rank_idx_g.get(str(x).strip().lower(), 999))
+            sc_g.sort_values(
+                by=["_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
+                ascending=[False, False, False, False, False, True, True],
+                kind="mergesort",
+                inplace=True,
+            )
+            sc_g.insert(0, "Rank", [str(i) for i in range(1, len(sc_g) + 1)])
+            sc_g.drop(columns=["_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True, errors="ignore")
+            
+            cols_order = ["Rank"] + [c for c in sc_g.columns if c != "Rank"]
+            sc_g = sc_g[cols_order]
+            
             hic_pass = hic_counts if 'hic_counts' in locals() else pd.DataFrame()
             hrs_pass = hrs if 'hrs' in locals() else pd.DataFrame()
             dvol_pass = daily_vol if 'daily_vol' in locals() else pd.DataFrame()
@@ -2822,35 +2753,35 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                 fmt_m(curr_afr_val), fmt_m(curr_tat_val), stores_count, status_actions_sum, global_jhah, global_support,
                 req_counts.to_dict(), req_pct.to_dict(), hic_pass, hrs_pass, dvol_pass, sc_g
             )
-
+            
             if ppt_file_data:
                 st.download_button("📊 Export to PowerPoint (PPTX)", data=ppt_file_data.getvalue(), file_name=f"Operational_Summary_{d_from}_to_{d_to}.pptx", mime="application/vnd.openxmlformats-officedocument.presentationml.presentation", use_container_width=True)
-            else:
-                st.warning(f"⚠️ {err_msg}")
+            else: st.warning(f"⚠️ {err_msg}")
 
-# ── NEW TAB — Stores Analysis ────────────────────────────────────────────────
+
+# ── NEW TAB — Stores Analysis ────────────────────────────────────────
 if "🏪 Stores Analysis" in tabs_list:
     st_idx = tabs_list.index("🏪 Stores Analysis")
     with tabs[st_idx]:
         st.markdown("### 🏪 Stores Performance & Bottlenecks Analysis")
         st.markdown("تحليل ذكي لأكثر الفروع نشاطاً والفروع التي تعاني من مشاكل متكررة (Reopens / Issues) لتوجيه التدريب المباشر.")
         st.divider()
-
+        
         df_stores = df_raw[(df_raw["Date Only"] >= d_from) & (df_raw["Date Only"] <= d_to)].copy()
         df_stores = df_stores[df_stores["Store ID"].astype(str).str.lower() != "unknown"]
-
+        
         if not df_stores.empty:
             df_stores["Is Issue"] = df_stores["Status"].astype(str).str.lower().str.contains("issue", na=False).astype(int)
             df_stores["Is Reopen Int"] = df_stores["Is Reopen"].fillna(False).astype(int)
-
+            
             store_stats = df_stores.groupby("Store ID").agg(
                 Volume=("Request ID", "count"),
                 Reopens=("Is Reopen Int", "sum"),
                 Issues=("Is Issue", "sum")
             ).reset_index()
-
+            
             store_stats["Reopen Rate (%)"] = (store_stats["Reopens"] / store_stats["Volume"] * 100).round(1)
-
+            
             sc1, sc2 = st.columns(2)
             with sc1:
                 st.markdown("#### 🔝 أكثر 10 فروع فتحاً للطلبات (High Volume)")
@@ -2859,7 +2790,7 @@ if "🏪 Stores Analysis" in tabs_list:
                 fig_vol.update_traces(textposition="outside", hovertemplate="Store: %{x}<br>Requests: %{y}<extra></extra>")
                 fig_vol.update_layout(**THEME, xaxis_type='category')
                 st.plotly_chart(fig_vol, use_container_width=True)
-
+                
             with sc2:
                 st.markdown("#### ⚠️ أكثر 10 فروع إرجاعاً للطلبات (High Reopens)")
                 top_reopen = store_stats[store_stats["Reopens"] > 0].sort_values(by="Reopens", ascending=False).head(10)
@@ -2870,39 +2801,39 @@ if "🏪 Stores Analysis" in tabs_list:
                     st.plotly_chart(fig_ro, use_container_width=True)
                 else:
                     st.success("لا توجد أي طلبات معادة (Reopens) في هذه الفترة!")
-
+                    
             st.markdown("#### 📋 كشف تفصيلي بالفروع")
             st.dataframe(store_stats.sort_values(by="Volume", ascending=False), use_container_width=True, hide_index=True)
         else:
             st.info("لا توجد بيانات للفروع في هذه الفترة.")
 
-# ── NEW TAB — Workload Forecast ────────────────────────────────────────────────
+# ── NEW TAB — Workload Forecast ────────────────────────────────────────
 if "🔮 Workload Forecast" in tabs_list:
     wf_idx = tabs_list.index("🔮 Workload Forecast")
     with tabs[wf_idx]:
         st.markdown("### 🔮 Workload Forecasting (7-Day Projection)")
         st.markdown("تحليل ذكي يعتمد على الأنماط التاريخية لتوقع حجم العمل خلال الـ 7 أيام القادمة، مما يساعد في تخطيط الشيفتات والإجازات بكفاءة.")
         st.divider()
-
+        
         if not df_raw.empty:
+            # Calculate historical average per Day Name
             daily_counts = df_raw.groupby("Date Only").size().reset_index(name="Tickets")
             daily_counts["Day Name"] = pd.to_datetime(daily_counts["Date Only"]).dt.day_name()
             day_avg = daily_counts.groupby("Day Name")["Tickets"].mean().to_dict()
-
+            
             last_date = df_raw["Date Only"].max()
-            if pd.isna(last_date):
-                last_date = pd.Timestamp.today().date()
-
+            if pd.isna(last_date): last_date = pd.Timestamp.today().date()
+            
             future_dates = [last_date + timedelta(days=i) for i in range(1, 8)]
             forecast_data = []
             for d in future_dates:
                 d_name = pd.to_datetime(d).day_name()
                 pred = int(day_avg.get(d_name, 0))
                 forecast_data.append({"Date": d, "Day Name": DAYS_AR.get(d_name, d_name), "Predicted Volume": pred})
-
+                
             df_forecast = pd.DataFrame(forecast_data)
             df_forecast["Date Label"] = df_forecast.apply(lambda r: f"{r['Date'].strftime('%b %d')}<br><b>({r['Day Name']})</b>", axis=1)
-
+            
             c_f1, c_f2 = st.columns([2, 1])
             with c_f1:
                 st.markdown("#### 📊 منحنى التوقعات اليومية")
@@ -2923,87 +2854,98 @@ if "🔮 Workload Forecast" in tabs_list:
                 if peak_day is not None:
                     st.error(f"🚨 أقصى ضغط: **{peak_day['Day Name']}** ({peak_day['Predicted Volume']} تيكت)")
                 st.dataframe(df_forecast[["Date", "Day Name", "Predicted Volume"]].rename(columns={"Date": "التاريخ", "Day Name": "اليوم", "Predicted Volume": "المتوقع"}), hide_index=True, use_container_width=True)
-
+                
         st.divider()
         st.markdown("### 🤖 مقترح جدول العمل الذكي (بناءً على 7 موظفين بـ 35 شيفت أسبوعياً)")
-
+        
         c_ros1, c_ros2 = st.columns([1.5, 1])
         with c_ros1:
             st.markdown("#### 📅 توزيع الشيفتات الموصى به")
             if not df_raw.empty:
-                shifts = {d: 1 for d in df_forecast['Day Name']}
-                remaining_shifts = 35 - 7
-
-                for _ in range(remaining_shifts):
-                    max_wl_day = None
-                    max_wl = -1
-                    for d in df_forecast['Day Name']:
-                        if shifts[d] < 7:
-                            vol = df_forecast.loc[df_forecast['Day Name'] == d, 'Predicted Volume'].values[0]
-                            current_wl = vol / shifts[d]
-                            if current_wl > max_wl:
-                                max_wl = current_wl
-                                max_wl_day = d
-                    if max_wl_day:
-                        shifts[max_wl_day] += 1
-
-                roster_sugg = []
-                for idx, r in df_forecast.iterrows():
-                    day = r["Day Name"]
-                    vol = r["Predicted Volume"]
-                    scheduled = shifts[day]
-                    off_days = 7 - scheduled
-                    expected_ratio = round(vol / scheduled, 1) if scheduled > 0 else 0
-
-                    status = "🟢 مثالي" if expected_ratio <= 55 else ("🟡 متوسط" if expected_ratio <= 60 else ("🟠 عالي" if expected_ratio <= 63 else "🔴 شديد"))
-
-                    if scheduled == 7: shift_dist = "ص: 2 | م: 3 | ل: 2"
-                    elif scheduled == 6: shift_dist = "ص: 2 | م: 2 | ل: 2"
-                    elif scheduled == 5: shift_dist = "ص: 1 | م: 2 | ل: 2"
-                    elif scheduled == 4: shift_dist = "ص: 1 | م: 2 | ل: 1"
-                    elif scheduled == 3: shift_dist = "ص: 1 | م: 1 | ل: 1"
-                    elif scheduled == 2: shift_dist = "ص: 1 | م: 0 | ل: 1"
-                    else: shift_dist = "ص: 1 | م: 0 | ل: 0"
-
-                    roster_sugg.append({
-                        "اليوم": day,
-                        "التيكتات المتوقعة": vol,
-                        "الموظفين (الدوام)": scheduled,
-                        "صباحي (7ص - 4م)": shift_dist.split(" | ")[0].replace("ص: ", ""),
-                        "أوفرلاب (12م - 9م)": shift_dist.split(" | ")[1].replace("م: ", ""),
-                        "مسائي (4م - 1ص)": shift_dist.split(" | ")[2].replace("ل: ", ""),
-                        "إجازات (Off)": off_days,
-                        "معدل (تيكت/موظف)": expected_ratio,
-                        "مؤشر الضغط": status
-                    })
-
-                df_roster_ai = pd.DataFrame(roster_sugg)
-                df_roster_ai["Sort"] = df_roster_ai["اليوم"].map({"Saturday":0, "Sunday":1, "Monday":2, "Tuesday":3, "Wednesday":4, "Thursday":5, "Friday":6})
-                df_roster_ai = df_roster_ai.sort_values("Sort").drop(columns=["Sort"])
-
-                def style_roster(row):
-                    s = row["مؤشر الضغط"]
-                    if "🔴" in s: return ['background-color: #fef2f2; color: #dc2626; font-weight: bold'] * len(row)
-                    if "🟠" in s: return ['background-color: #fff7ed; color: #ea580c; font-weight: bold'] * len(row)
-                    if "🟡" in s: return ['background-color: #fefce8; color: #ca8a04; font-weight: bold'] * len(row)
-                    return ['background-color: #f0fdf4; color: #16a34a; font-weight: bold'] * len(row)
-
-                st.dataframe(df_roster_ai.style.apply(style_roster, axis=1), hide_index=True, use_container_width=True)
-
+                    # 1. Base distribution: everyone works 5 days, 2 days off -> 35 total shifts
+                    # We want to distribute 35 shifts across the 7 days to balance the workload.
+                    # Workload = Predicted Volume / Scheduled Agents.
+                    
+                    # Start with 1 agent per day (7 shifts used)
+                    shifts = {d: 1 for d in df_forecast['Day Name']}
+                    remaining_shifts = 35 - 7
+                    
+                    # Greedily add shifts to the day with the highest current workload ratio
+                    for _ in range(remaining_shifts):
+                        # Find day with highest workload that hasn't reached 7 agents yet
+                        max_wl_day = None
+                        max_wl = -1
+                        for d in df_forecast['Day Name']:
+                            if shifts[d] < 7:
+                                # calculate workload if we don't add this shift
+                                vol = df_forecast.loc[df_forecast['Day Name'] == d, 'Predicted Volume'].values[0]
+                                current_wl = vol / shifts[d]
+                                if current_wl > max_wl:
+                                    max_wl = current_wl
+                                    max_wl_day = d
+                        if max_wl_day:
+                            shifts[max_wl_day] += 1
+                    
+                    roster_sugg = []
+                    for idx, r in df_forecast.iterrows():
+                        day = r["Day Name"]
+                        vol = r["Predicted Volume"]
+                        scheduled = shifts[day]
+                        off_days = 7 - scheduled
+                        expected_ratio = round(vol / scheduled, 1) if scheduled > 0 else 0
+                        
+                        status = "🟢 مثالي" if expected_ratio <= 55 else ("🟡 متوسط" if expected_ratio <= 60 else ("🟠 عالي" if expected_ratio <= 63 else "🔴 شديد"))
+                        
+                        # Shift distribution logic based on scheduled agents (9-hour shifts)
+                        # Working hours: 07:00 AM to 01:00 AM
+                        # Shifts: Morning (7 AM - 4 PM), Overlap (12 PM - 9 PM), Evening (4 PM - 1 AM)
+                        if scheduled == 7: shift_dist = "ص: 2 | م: 3 | ل: 2"
+                        elif scheduled == 6: shift_dist = "ص: 2 | م: 2 | ل: 2"
+                        elif scheduled == 5: shift_dist = "ص: 1 | م: 2 | ل: 2"
+                        elif scheduled == 4: shift_dist = "ص: 1 | م: 2 | ل: 1"
+                        elif scheduled == 3: shift_dist = "ص: 1 | م: 1 | ل: 1"
+                        elif scheduled == 2: shift_dist = "ص: 1 | م: 0 | ل: 1"
+                        else: shift_dist = "ص: 1 | م: 0 | ل: 0"
+                        
+                        roster_sugg.append({
+                            "اليوم": day,
+                            "التيكتات المتوقعة": vol,
+                            "الموظفين (الدوام)": scheduled,
+                            "صباحي (7ص - 4م)": shift_dist.split(" | ")[0].replace("ص: ", ""),
+                            "أوفرلاب (12م - 9م)": shift_dist.split(" | ")[1].replace("م: ", ""),
+                            "مسائي (4م - 1ص)": shift_dist.split(" | ")[2].replace("ل: ", ""),
+                            "إجازات (Off)": off_days,
+                            "معدل (تيكت/موظف)": expected_ratio,
+                            "مؤشر الضغط": status
+                        })
+                        
+                    df_roster_ai = pd.DataFrame(roster_sugg)
+                    df_roster_ai["Sort"] = df_roster_ai["اليوم"].map({"Saturday":0, "Sunday":1, "Monday":2, "Tuesday":3, "Wednesday":4, "Thursday":5, "Friday":6})
+                    df_roster_ai = df_roster_ai.sort_values("Sort").drop(columns=["Sort"])
+                    
+                    def style_roster(row):
+                        s = row["مؤشر الضغط"]
+                        if "🔴" in s: return ['background-color: #fef2f2; color: #dc2626; font-weight: bold'] * len(row)
+                        if "🟠" in s: return ['background-color: #fff7ed; color: #ea580c; font-weight: bold'] * len(row)
+                        if "🟡" in s: return ['background-color: #fefce8; color: #ca8a04; font-weight: bold'] * len(row)
+                        return ['background-color: #f0fdf4; color: #16a34a; font-weight: bold'] * len(row)
+                        
+                    st.dataframe(df_roster_ai.style.apply(style_roster, axis=1), hide_index=True, use_container_width=True)
+                
         with c_ros2:
             st.markdown("#### ⏱️ استراتيجية تحسين سرعة الرد (FRT)")
             st.info('''
             **للقضاء على تكدس الطلبات (Bottlenecks) وتقليل الـ AFR، يجب اتباع الآتي:**
-
+            
             **بناءً على توزيعة الشفتات في الجدول، النظام يعتمد 3 ورديات لتغطية الـ 24 ساعة ومنع التكدس:**
-
-1. **☕ الشفت الصباحي (7:00 ص - 3:00 م):**
+            
+            1. **☕ الشفت الصباحي (7:00 ص - 3:00 م):**
                الفترة الأقل ضغطاً في اليوم. يتم الاكتفاء بالحد الأدنى (موظف أو اثنين) لاستقبال الطلبات المبكرة.
-
-2. **🔥 الشفت المسائي (3:00 م - 11:00 م):**
+               
+            2. **🔥 الشفت المسائي (3:00 م - 11:00 م):**
                هذه هي **فترة الذروة الكبرى** (Peak). الجدول يوجه النسبة الأكبر من التيم (حتى 4 موظفين) في هذا الشفت لقتل التكدس تماماً وتقليل الـ AFR.
-
-3. **🌙 الشفت الليلي (11:00 م - 7:00 ص):**
+               
+            3. **🌙 الشفت الليلي (11:00 م - 7:00 ص):**
                شفت حيوي لضمان عدم ترحيل تيكتات ومشاكل فترة الليل لصباح اليوم التالي، ويجب توافر موظف واحد فيه أغلب أيام الأسبوع.
             ''')
             st.warning("💡 **ملاحظة:** يمكن قبول الإجازات بسهولة في الأيام ذات المؤشر 🟢، ويُمنع إعطاء إجازات في الأيام ذات المؤشر 🔴 أو 🟠 لضمان الـ SLA.")
@@ -3011,41 +2953,43 @@ if "🔮 Workload Forecast" in tabs_list:
         st.divider()
         st.markdown("### ⏰ خريطة الزحمة (متوسط التيكتات لكل ساعة)")
         st.markdown("الجدول يوضح متوسط عدد التيكتات المتوقعة في كل ساعة على مدار اليوم (باللون الأحمر لأوقات الذروة) لتعريف الموظف بأوقات الضغط:")
-
+        
         if not df_raw.empty:
             total_historical_days = df_raw['Date Only'].nunique()
             if total_historical_days > 0:
                 h_df = df_raw.groupby("Hour").size().reset_index(name="Tickets")
                 h_df = h_df.set_index("Hour").reindex(range(24)).fillna(0).reset_index()
                 h_df["Average Tickets"] = (h_df["Tickets"] / total_historical_days).round(1)
-
+                
                 def format_hour_ar(h):
                     if h == 0: return "12:00 منتصف الليل"
                     elif h == 12: return "12:00 ظهراً"
                     elif h < 12: return f"{h}:00 صباحاً"
                     else: return f"{h - 12}:00 مساءً"
-
+                
                 h_df["Hour Label"] = h_df["Hour"].apply(format_hour_ar)
                 disp_h = h_df[["Hour Label", "Average Tickets"]].rename(columns={"Hour Label": "الساعة", "Average Tickets": "متوسط التيكتات"})
-
+                
                 max_val = disp_h["متوسط التيكتات"].max()
-
+                
                 c_h1, c_h2, c_h3 = st.columns(3)
-
+                
                 def bg_color(val):
                     try:
                         v = float(val)
                         intensity = min(1.0, max(0.0, v / max_val)) if max_val > 0 else 0
+                        # Calculate a smooth red color (from white to solid red)
                         r = 255
                         g = int(255 * (1 - intensity * 0.85))
                         b = int(255 * (1 - intensity * 0.85))
                         text_color = "white" if intensity > 0.6 else "black"
                         return f'background-color: rgb({r},{g},{b}); color: {text_color}; font-weight: bold;'
-                    except Exception:
+                    except:
                         return ''
-
+                        
+                # Handle pandas version for styling
                 style_method = 'map' if hasattr(disp_h.style, 'map') else 'applymap'
-
+                
                 with c_h1:
                     st.markdown("**🌙 شفت الليل والصباح الباكر**")
                     styled_1 = getattr(disp_h.iloc[0:8].style, style_method)(bg_color, subset=["متوسط التيكتات"]).format({"متوسط التيكتات": "{:.1f}"})
@@ -3059,14 +3003,20 @@ if "🔮 Workload Forecast" in tabs_list:
                     styled_3 = getattr(disp_h.iloc[16:24].style, style_method)(bg_color, subset=["متوسط التيكتات"]).format({"متوسط التيكتات": "{:.1f}"})
                     st.dataframe(styled_3, hide_index=True, use_container_width=True)
 
-# ── TAB 2 — Team Performance and KPIs ─────────────────────────────────────────
+
+# ── TAB 2 — Team Performance and KPIs ─────────────────────────────
+
 if "👥 Team Performance & KPIs" in tabs_list:
     with tabs[tabs_list.index("👥 Team Performance & KPIs")]:
         st.markdown("### 👥 Team Performance and KPIs")
+        if not has_explicit_target or effective_target <= 0:
+            st.warning("⚠️ لم يتم تحديد **Daily Target** في الإعدادات (`Manual Overrides`)؛ نسبة التحقيق والحافز والترتيب لن تعتمد على متوسط زملاء الفريق بصمت — يرجى ضبط التارجت اليومي للحصول على تقييم دقيق مقابل الهدف.")
+        elif is_admin():
+            st.caption(f"🎯 Target Basis: **{effective_target:.1f} Cases/Day** ({target_source_desc})")
         aname = my_agent_name()
         is_exp = (st.session_state.role == "expert" and aname)
         sel_agents_t2 = [] if is_exp else st.multiselect("Filter by Expert Name", sorted(df_raw["Assigned By"].dropna().unique()), key="t2_agents")
-
+        
         target_agent_photo = aname if is_exp else (sel_agents_t2[0] if sel_agents_t2 and len(sel_agents_t2) == 1 else None)
         if target_agent_photo:
             p_photo = "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
@@ -3087,58 +3037,141 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 </div>
             </div>
             ''', unsafe_allow_html=True)
-
+            
             if target_agent_photo and 'df_b_filtered' in globals() and not df_b_filtered.empty:
                 my_bonus = df_b_filtered[df_b_filtered['Norm_Expert'] == normalize_expert_name(target_agent_photo).lower()].copy()
                 if not my_bonus.empty:
                     total_qty = my_bonus[~my_bonus['Bonus Category'].astype(str).str.lower().str.contains('quality|جودة|كواليت', na=False)]['Bonus Score'].sum()
                     total_qual = my_bonus[my_bonus['Bonus Category'].astype(str).str.lower().str.contains('quality|جودة|كواليت', na=False)]['Bonus Score'].sum()
-
+                    
                     msg = "🌟 مجهود رائع! تمت إضافة "
                     if total_qty > 0: msg += f"({total_qty}) نقطة للإنتاجية "
                     if total_qty > 0 and total_qual > 0: msg += "و "
                     if total_qual > 0: msg += f"({total_qual}) نقطة للجودة "
                     msg += "هذا الشهر."
-
+                    
                     st.success(msg, icon="🏆")
                     with st.expander("📋 عرض تفاصيل نقاط البونص", expanded=False):
                         disp_bonus = my_bonus[['Date', 'Bonus Category', 'Bonus Score', 'Note']].copy()
                         disp_bonus.rename(columns={'Date': 'التاريخ', 'Bonus Category': 'فئة البونص', 'Bonus Score': 'النقاط', 'Note': 'ملاحظات'}, inplace=True)
                         st.dataframe(disp_bonus, use_container_width=True, hide_index=True)
-
+        
         scope_agents = [aname] if is_exp else (sel_agents_t2 if sel_agents_t2 else OFFICIAL_EXPERTS)
         period_adjs = get_period_adjustments(d_from, d_to)
         total_kpi_adj = sum(int(period_adjs.get(agent, 0)) for agent in scope_agents)
         prev_total_kpi_adj = sum(int(get_period_adjustments(prev_d_from, prev_d_to).get(agent, 0)) for agent in scope_agents)
-
+        
         df_kpi, df_kpi_prev = df.copy(), df_prev_all.copy()
-        if is_exp:
-            df_kpi = df_kpi[df_kpi["Assigned By"] == aname]
-            df_kpi_prev = df_kpi_prev[df_kpi_prev["Assigned By"] == aname]
-        elif sel_agents_t2:
-            df_kpi = df_kpi[df_kpi["Assigned By"].isin(sel_agents_t2)]
-            df_kpi_prev = df_kpi_prev[df_kpi_prev["Assigned By"].isin(sel_agents_t2)]
-
+        if is_exp: df_kpi = df_kpi[df_kpi["Assigned By"] == aname]; df_kpi_prev = df_kpi_prev[df_kpi_prev["Assigned By"] == aname]
+        elif sel_agents_t2: df_kpi = df_kpi[df_kpi["Assigned By"].isin(sel_agents_t2)]; df_kpi_prev = df_kpi_prev[df_kpi_prev["Assigned By"].isin(sel_agents_t2)]
+            
         total_kpi, prev_kpi_total = len(df_kpi) + total_kpi_adj, len(df_kpi_prev) + prev_total_kpi_adj
         kpi_ss, kpi_ss_prev = df_kpi["Status"].astype(str).str.strip(), df_kpi_prev["Status"].astype(str).str.strip()
         kpi_ok = df_kpi[kpi_ss.str.contains("Closed", na=False, case=False) & ~kpi_ss.str.contains("issue", na=False, case=False)].shape[0] + total_kpi_adj
         prev_kpi_ok = df_kpi_prev[kpi_ss_prev.str.contains("Closed", na=False, case=False) & ~kpi_ss_prev.str.contains("issue", na=False, case=False)].shape[0] + prev_total_kpi_adj
         kpi_iss = df_kpi[kpi_ss.str.contains("Closed", na=False, case=False) & kpi_ss.str.contains("issue", na=False, case=False)].shape[0]
         prev_kpi_iss = df_kpi_prev[kpi_ss_prev.str.contains("Closed", na=False, case=False) & kpi_ss_prev.str.contains("issue", na=False, case=False)].shape[0]
-
+        
         kpi_curr_afr_val = df_kpi["Response Take (min)"].mean() if "Response Take (min)" in df_kpi.columns and not df_kpi.empty else 0
         kpi_curr_tat_val = df_kpi["Request Take (min)"].mean() if "Request Take (min)" in df_kpi.columns and not df_kpi.empty else 0
         prev_kpi_afr_val = df_kpi_prev["Response Take (min)"].mean() if "Response Take (min)" in df_kpi_prev.columns and not df_kpi_prev.empty else 0
         prev_kpi_tat_val = df_kpi_prev["Request Take (min)"].mean() if "Request Take (min)" in df_kpi_prev.columns and not df_kpi_prev.empty else 0
-
+        
         kpi_ok_pct, kpi_iss_pct = (kpi_ok / total_kpi * 100) if total_kpi > 0 else 0, (kpi_iss / total_kpi * 100) if total_kpi > 0 else 0
         prev_kpi_ok_pct, prev_kpi_iss_pct = (prev_kpi_ok / prev_kpi_total * 100) if prev_kpi_total > 0 else 0, (prev_kpi_iss / prev_kpi_total * 100) if prev_kpi_total > 0 else 0
 
-        sc, df_sc, mean_cases_val = build_ranked_scorecard(
-            df, curr_roster_counts, out_req_dict,
-            expert_bonus_qty, expert_bonus_qual, expert_quality_deductions,
-            period_adjs, global_target
+        df_sc = df[df["Assigned By"].astype(str).str.strip().str.lower().isin([x.lower() for x in OFFICIAL_EXPERTS])].copy()
+        sc = pd.DataFrame({"Expert": OFFICIAL_EXPERTS})
+        if not df_sc.empty:
+            df_sc["Assigned By"] = df_sc["Assigned By"].astype(str).str.strip().str.lower().map({x.lower(): x for x in OFFICIAL_EXPERTS})
+            df_sc["_email_int"] = df_sc["Is Email"].fillna(False).astype(int)
+            grp = df_sc.groupby("Assigned By")
+            stats = pd.DataFrame(index=grp.groups.keys())
+            stats["Tickets Count"] = grp["Request ID"].count()
+            stats["Emails Count"] = grp["_email_int"].sum()
+            df_sc["_reopen_int"] = df_sc["Is Reopen"].fillna(False).astype(int)
+            stats["Reopen Rate"] = (grp["_reopen_int"].sum() / stats["Tickets Count"].replace(0, 1)) * 100.0
+            stats["_Service_Time_val"] = grp["Request Take (min)"].mean() if "Request Take (min)" in df_sc.columns else 0
+            stats["_AFR_val"] = grp["Response Take (min)"].mean() if "Response Take (min)" in df_sc.columns else 0
+            sc = sc.merge(stats, left_on="Expert", right_index=True, how="left")
+        else: 
+            sc["Tickets Count"] = 0; sc["Emails Count"] = 0
+            sc["_Service_Time_val"], sc["_AFR_val"] = 0, 0
+            
+        sc["Tickets Count"] = sc["Tickets Count"].fillna(0).astype(int)
+        sc["Emails Count"] = sc["Emails Count"].fillna(0).astype(int)
+        sc["Reopen Rate"] = sc.get("Reopen Rate", 0.0).fillna(0.0).astype(float).round(1)
+        sc["Tickets Count"] = sc.apply(lambda row: row["Tickets Count"] + int(period_adjs.get(str(row["Expert"]).strip(), 0)), axis=1)
+
+        sc["Working Days"] = sc["Expert"].apply(lambda x: curr_roster_counts.get(x, {}).get("wd", 0))
+        sc["Off Days"] = sc["Expert"].apply(lambda x: curr_roster_counts.get(x, {}).get("off", 0))
+        sc["Annual Leaves"] = sc["Expert"].apply(lambda x: curr_roster_counts.get(x, {}).get("ann", 0))
+        sc["Casual Leaves"] = sc["Expert"].apply(lambda x: curr_roster_counts.get(x, {}).get("cas", 0))
+        sc["Sick Leaves"] = sc["Expert"].apply(lambda x: curr_roster_counts.get(x, {}).get("sick", 0))
+        sc["AFR"], sc["Service Time"] = sc["_AFR_val"].fillna(0).apply(fmt_m), sc["_Service_Time_val"].fillna(0).apply(fmt_m)
+        sc["JHAH Requests"] = sc.apply(lambda row: int(float(out_req_dict.get(str(row["Expert"]).strip().lower(), {}).get("JHAH", 0) or 0)), axis=1)
+        sc["Support Requests"] = sc.apply(lambda row: int(float(out_req_dict.get(str(row["Expert"]).strip().lower(), {}).get("Support Req", 0) or 0)), axis=1)
+        
+        sc = sc[(pd.to_numeric(sc["Working Days"], errors='coerce').fillna(0) > 0) | ((pd.to_numeric(sc["Tickets Count"], errors='coerce').fillna(0) + pd.to_numeric(sc["JHAH Requests"], errors='coerce').fillna(0) + pd.to_numeric(sc["Support Requests"], errors='coerce').fillna(0)) > 0)].copy()
+        total_cases = pd.to_numeric(sc["Tickets Count"], errors='coerce').fillna(0) + pd.to_numeric(sc["JHAH Requests"], errors='coerce').fillna(0) + pd.to_numeric(sc["Support Requests"], errors='coerce').fillna(0)
+        sc["Cases/Day"] = (total_cases / pd.to_numeric(sc["Working Days"], errors='coerce').fillna(0).replace(0, 1)).round(1)
+            
+        mean_cases_val = float(sc["Cases/Day"].mean()) if not sc["Cases/Day"].empty else 0.0
+        if pd.isna(mean_cases_val): mean_cases_val = 0.0
+        
+        def get_ach(val):
+            try: v = float(val)
+            except: return "0.0"
+            if effective_target > 0: return f"{(v / effective_target * 100):.1f}"
+            return "0.0"
+            
+        _official_rank_idx = {name.lower(): idx for idx, name in enumerate(OFFICIAL_EXPERTS)}
+        sc["Qty Bonus"] = sc["Expert"].apply(lambda x: float(expert_bonus_qty.get(str(x).strip().lower(), 0.0)))
+        sc["Qual Bonus"] = sc["Expert"].apply(lambda x: float(expert_bonus_qual.get(str(x).strip().lower(), 0.0)))
+
+        sc["Bonus Score"] = sc["Qty Bonus"] + sc["Qual Bonus"]
+        _avg_q_map, _avg_a_map, _avg_i_map, _is_multi_m = compute_period_avg_metrics(
+            df_sc, df_quality, df_bonus_raw if "df_bonus_raw" in globals() else pd.DataFrame(),
+            df_roster, df_out_req, run_overrides, d_from, d_to, effective_target
         )
+        if _is_multi_m:
+            sc["_ach_num"] = sc["Expert"].apply(lambda x: float(_avg_a_map.get(str(x).strip().lower(), float(get_ach(sc.loc[sc["Expert"] == x, "Cases/Day"].iloc[0])))))
+            sc["_qual_num"] = sc["Expert"].apply(lambda x: float(_avg_q_map.get(str(x).strip().lower(), 100.0 - float(expert_quality_deductions.get(str(x).strip().lower(), 0.0)) + float(expert_bonus_qual.get(str(x).strip().lower(), 0.0)))))
+            sc["_inc_num"] = sc["Expert"].apply(lambda x: float(_avg_i_map.get(str(x).strip().lower(), 0.0)))
+        else:
+            sc["_ach_num"] = sc["Cases/Day"].apply(get_ach).astype(float) + sc["Qty Bonus"]
+            sc["_qual_num"] = 100.0 - sc["Expert"].apply(lambda x: float(expert_quality_deductions.get(str(x).strip().lower(), 0.0))) + sc["Qual Bonus"]
+            sc["_inc_num"] = sc.apply(
+                lambda row: min(2500.0 * (float(row["_ach_num"]) / 100.0), 2500.0) + (600.0 * (float(row["_qual_num"]) / 100.0)),
+                axis=1
+            )
+        sc["% Achievement from Target"] = sc["_ach_num"].apply(lambda v: f"{float(v):.1f}%")
+        sc["Service Quality"] = sc["_qual_num"].apply(lambda v: f"{float(v):.1f}%")
+        sc["Prospected Incentive"] = sc["_inc_num"].apply(lambda v: f"{float(v):,.0f} EGP")
+
+        # ── DETERMINISTIC SMART RANKING SYSTEM ──
+        # Priority:
+        # 1) Prospected Incentive (_inc_num) descending
+        # 2) Service Quality (_qual_num) descending
+        # 3) Count Achievement (_ach_num) descending (so 103% > 102% > 97%)
+        # 4) Cases/Day, Tickets Count descending, AFR ascending, deterministic roster tie-breaker
+        if not sc.empty:
+            sc["_sort_cpd"] = pd.to_numeric(sc["Cases/Day"], errors="coerce").fillna(0.0)
+            sc["_sort_tix"] = pd.to_numeric(sc["Tickets Count"], errors="coerce").fillna(0).astype(int)
+            sc["_sort_afr"] = pd.to_numeric(sc["_AFR_val"], errors="coerce").fillna(999999.0)
+            sc["_sort_roster_ord"] = sc["Expert"].apply(lambda x: _official_rank_idx.get(str(x).strip().lower(), 999))
+            sc.sort_values(
+                by=["_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
+                ascending=[False, False, False, False, False, True, True, True],
+                kind="mergesort",
+                inplace=True,
+            )
+            sc.insert(0, "Rank", [str(i) for i in range(1, len(sc) + 1)])
+            sc.drop(columns=["_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True)
+        else: sc.insert(0, "Rank", [])
+            
+        cols_sc = ["Rank"] + [col for col in sc.columns if col != "Rank"]
+        sc = sc[cols_sc]
 
         kpi_scope_df = sc[sc["Expert"] == aname] if is_exp else (sc[sc["Expert"].isin(sel_agents_t2)] if sel_agents_t2 else sc.copy())
         kpi_curr_avg_per_day = (pd.to_numeric(kpi_scope_df["Tickets Count"], errors='coerce').fillna(0).sum() + pd.to_numeric(kpi_scope_df["JHAH Requests"], errors='coerce').fillna(0).sum() + pd.to_numeric(kpi_scope_df["Support Requests"], errors='coerce').fillna(0).sum()) / pd.to_numeric(kpi_scope_df["Working Days"], errors='coerce').fillna(0).sum() if pd.to_numeric(kpi_scope_df["Working Days"], errors='coerce').fillna(0).sum() > 0 else 0
@@ -3146,12 +3179,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
         prev_kpi_scope_df = df_kpi_prev[df_kpi_prev["Assigned By"].str.lower().isin([a.lower() for a in scope_agents])] if scope_agents else df_kpi_prev
         prev_kpi_avg_per_day = (len(prev_kpi_scope_df) + prev_total_kpi_adj + sum(prev_out_req_dict.get(e.lower(), {}).get("JHAH", 0) for e in scope_agents) + sum(prev_out_req_dict.get(e.lower(), {}).get("Support Req", 0) for e in scope_agents)) / prev_sum_wd if prev_sum_wd > 0 else 0
 
-        chg_kpi_total = calc_change(total_kpi, prev_kpi_total)
-        chg_kpi_ok = kpi_ok_pct - prev_kpi_ok_pct
-        chg_kpi_iss = kpi_iss_pct - prev_kpi_iss_pct
-        chg_kpi_avg_per_day = calc_change(kpi_curr_avg_per_day, prev_kpi_avg_per_day)
-        chg_kpi_afr = calc_change(kpi_curr_afr_val, prev_kpi_afr_val)
-        chg_kpi_tat = calc_change(kpi_curr_tat_val, prev_kpi_tat_val)
+        chg_kpi_total = calc_change(total_kpi, prev_kpi_total); chg_kpi_ok = kpi_ok_pct - prev_kpi_ok_pct; chg_kpi_iss = kpi_iss_pct - prev_kpi_iss_pct; chg_kpi_avg_per_day = calc_change(kpi_curr_avg_per_day, prev_kpi_avg_per_day); chg_kpi_afr = calc_change(kpi_curr_afr_val, prev_kpi_afr_val); chg_kpi_tat = calc_change(kpi_curr_tat_val, prev_kpi_tat_val)
 
         k1, k2, k3, k4, k5, k6 = st.columns(6)
         k1.markdown(kpi_colored("Tickets Count", f"{total_kpi:,}", "card-primary", chg_kpi_total, neutral=True), unsafe_allow_html=True)
@@ -3162,6 +3190,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
         k6.markdown(kpi_colored("Avg Service (TAT)", fmt_m(kpi_curr_tat_val), "card-neutral", chg_kpi_tat, inverse=True), unsafe_allow_html=True)
         st.write("")
 
+        # ── PERSONAL GOAL TRACKER & ZERO-ERROR STREAK (Single Expert View) ──
         if target_agent_photo and not sc.empty:
             _my_sc = sc[sc["Expert"] == target_agent_photo]
             if not _my_sc.empty:
@@ -3218,38 +3247,33 @@ if "👥 Team Performance & KPIs" in tabs_list:
             "Support Requests": round(pd.to_numeric(sc["Support Requests"], errors='coerce').mean(), 1) if not sc.empty else 0,
             "Cases/Day": round(pd.to_numeric(sc["Cases/Day"], errors='coerce').mean(), 1) if not sc.empty else 0,
             "Bonus Score": "-",
-            "Off Days": round(pd.to_numeric(sc["Off Days"], errors='coerce').mean(), 1) if not sc.empty else 0,
-            "Annual Leaves": round(pd.to_numeric(sc["Annual Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0,
-            "Casual Leaves": round(pd.to_numeric(sc["Casual Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0,
-            "Sick Leaves": round(pd.to_numeric(sc["Sick Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0,
-            "% Achievement from Target": "100.0%",
+            "Off Days": round(pd.to_numeric(sc["Off Days"], errors='coerce').mean(), 1) if not sc.empty else 0, "Annual Leaves": round(pd.to_numeric(sc["Annual Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0, "Casual Leaves": round(pd.to_numeric(sc["Casual Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0, "Sick Leaves": round(pd.to_numeric(sc["Sick Leaves"], errors='coerce').mean(), 1) if not sc.empty else 0,
+            "% Achievement from Target": f"{sc['% Achievement from Target'].apply(lambda p: float(str(p).replace('%', '')) if pd.notnull(p) else 0.0).mean() if not sc.empty else 0:.1f}%",
             "AFR": fmt_m(df_sc["Response Take (min)"].mean() if "Response Take (min)" in df_sc.columns and not df_sc.empty else 0),
             "Service Time": fmt_m(df_sc["Request Take (min)"].mean() if "Request Take (min)" in df_sc.columns and not df_sc.empty else 0),
             "Service Quality": f"{sc['Service Quality'].apply(lambda p: float(str(p).replace('%', '')) if pd.notnull(p) else 0.0).mean() if not sc.empty else 0:.1f}%",
-            "Prospected Incentive": "3,100 EGP"
+            "Prospected Incentive": f"{sc['Prospected Incentive'].apply(lambda x: float(str(x).replace(',', '').replace(' EGP', '').strip()) if pd.notnull(x) else 0.0).mean() if not sc.empty else 0:,.0f} EGP"
         }
         sc_final = pd.concat([pd.DataFrame([team_row]), sc], ignore_index=True)
         top_exps = sc.head(3)["Expert"].tolist() if not sc.empty else []
         gold_exp, silver_exp, bronze_exp = top_exps[0] if len(top_exps) > 0 else None, top_exps[1] if len(top_exps) > 1 else None, top_exps[2] if len(top_exps) > 2 else None
 
         display_df = sc_final[sc_final["Expert"].isin(["🏆 Team AVG", aname])] if is_exp else (sc_final[sc_final["Expert"].isin(["🏆 Team AVG"] + sel_agents_t2)] if sel_agents_t2 else sc_final.copy())
-
+        
+        # 🎮 Gamification Logic (Awards)
         awards_list = []
         valid_exp = display_df[display_df["Expert"] != "🏆 Team AVG"]
         if not valid_exp.empty:
             best_afr = valid_exp[valid_exp["AFR"] != "00:00:00"]["AFR"].min() if not valid_exp[valid_exp["AFR"] != "00:00:00"].empty else None
             best_tat = valid_exp[valid_exp["Service Time"] != "00:00:00"]["Service Time"].min() if not valid_exp[valid_exp["Service Time"] != "00:00:00"].empty else None
-
-            try:
-                max_qual = valid_exp["Service Quality"].apply(lambda x: float(str(x).replace('%', ''))).max()
-            except Exception:
-                max_qual = None
-
-            try:
+            
+            try: max_qual = valid_exp["Service Quality"].apply(lambda x: float(str(x).replace('%',''))).max()
+            except: max_qual = None
+            
+            try: 
                 valid_exp["_reopen_rate"] = pd.to_numeric(valid_exp["Reopen Rate"], errors='coerce')
                 min_reopen = valid_exp["_reopen_rate"].min()
-            except Exception:
-                min_reopen = None
+            except: min_reopen = None
 
             for _, r in display_df.iterrows():
                 if r["Expert"] == "🏆 Team AVG":
@@ -3259,41 +3283,39 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 if best_afr and r["AFR"] == best_afr: a_str += "⚡ "
                 if best_tat and r["Service Time"] == best_tat: a_str += "🏎️ "
                 try:
-                    if max_qual and float(str(r["Service Quality"]).replace('%', '')) == max_qual: a_str += "🎯 "
-                except Exception:
-                    pass
+                    if max_qual and float(str(r["Service Quality"]).replace('%','')) == max_qual: a_str += "🎯 "
+                except: pass
                 try:
                     curr_rr = float(r["Reopen Rate"])
                     if min_reopen is not None and curr_rr == min_reopen and int(str(r.get("Tickets Count", "0")).replace(',', '')) > 10: a_str += "🛡️ "
-                except Exception:
-                    pass
+                except: pass
                 awards_list.append(a_str)
         else:
             awards_list = [""] * len(display_df)
-
+            
         display_df.insert(1, "Awards", awards_list)
 
         for c in ["Working Days", "Tickets Count", "Emails Count", "Reopen Rate", "JHAH Requests", "Support Requests", "Cases/Day", "Off Days", "Annual Leaves", "Casual Leaves", "Sick Leaves", "Bonus Score"]:
-            if c in display_df.columns:
-                display_df[c] = display_df[c].apply(lambda x: "-" if x == "-" else (str(int(float(x))) if float(x).is_integer() else str(round(float(x), 1))))
-
+            if c in display_df.columns: display_df[c] = display_df[c].apply(lambda x: "-" if x == "-" else (str(int(float(x))) if float(x).is_integer() else str(round(float(x), 1))))
+        
         if "Reopen Rate" in display_df.columns:
-            display_df["Reopen Rate"] = display_df["Reopen Rate"].astype(str) + "%"
-
+            display_df["Reopen Rate"] = display_df["Reopen Rate"].astype(str) + "%" 
+        
+        # ── حساب أسهم المقارنة مع نفس الفترة الشهر السابق ──
         try:
             prev_m_from = (pd.to_datetime(d_from) - pd.DateOffset(months=1)).date()
             prev_m_to = (pd.to_datetime(d_to) - pd.DateOffset(months=1)).date()
             df_prev_m = df_raw[(df_raw["Date Only"] >= prev_m_from) & (df_raw["Date Only"] <= prev_m_to)]
-
+            
             temp_prev_tickets = df_prev_m.groupby(df_prev_m["Assigned By"].astype(str).str.lower())["Request ID"].count().to_dict()
-
+            
             p_qual_deduct = {}
             if not df_quality.empty:
                 df_q_p = df_quality[(pd.to_datetime(df_quality['Date'], errors='coerce').dt.date >= prev_m_from) & (pd.to_datetime(df_quality['Date'], errors='coerce').dt.date <= prev_m_to)].copy()
                 if not df_q_p.empty:
                     df_q_p['D'] = df_q_p['Severity'].apply(get_deduction)
                     p_qual_deduct = df_q_p.groupby(df_q_p['Expert Name'].apply(normalize_expert_name).str.lower())['D'].sum().to_dict()
-
+            
             p_qual_bonus = {}
             if 'df_bonus_raw' in globals() and not df_bonus_raw.empty:
                 df_b_p = df_bonus_raw[(pd.to_datetime(df_bonus_raw['Date'], errors='coerce').dt.date >= prev_m_from) & (pd.to_datetime(df_bonus_raw['Date'], errors='coerce').dt.date <= prev_m_to)].copy()
@@ -3306,11 +3328,9 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 return min(100.0, 100.0 - float(p_qual_deduct.get(e, 0.0)) + float(p_qual_bonus.get(e, 0.0)))
 
             def add_arrow(curr_str, curr_v, prev_v, is_p=False):
-                if pd.isna(prev_v) or prev_v == 0 or curr_v == '-':
-                    return str(curr_str)
+                if pd.isna(prev_v) or prev_v == 0 or curr_v == '-': return str(curr_str)
                 diff = float(curr_v) - float(prev_v)
-                if abs(diff) < 0.1:
-                    return str(curr_str)
+                if abs(diff) < 0.1: return str(curr_str)
                 arr = "▲" if diff > 0 else "▼"
                 sign = "+" if diff > 0 else ""
                 d_str = f"{sign}{diff:.1f}%" if is_p else f"{sign}{int(diff)}"
@@ -3320,31 +3340,26 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 raw_exp = str(row['Expert']).strip()
                 if raw_exp == "🏆 Team AVG":
                     exps = [e.lower() for e in display_df['Expert'] if e != "🏆 Team AVG"]
-                    if not exps:
-                        exps = [e.lower() for e in OFFICIAL_EXPERTS]
+                    if not exps: exps = [e.lower() for e in OFFICIAL_EXPERTS]
                     p_t = np.mean([temp_prev_tickets.get(e, 0) for e in exps])
                     p_q = np.mean([get_p_qual(e) for e in exps])
                 else:
                     exp_l = raw_exp.lower()
                     p_t = temp_prev_tickets.get(exp_l, 0)
                     p_q = get_p_qual(exp_l)
-
-                try:
-                    c_t = float(str(row['Tickets Count']).replace(',', ''))
-                except Exception:
-                    c_t = 0
-                try:
-                    c_q = float(str(row['Service Quality']).replace('%', ''))
-                except Exception:
-                    c_q = 100
+                
+                try: c_t = float(str(row['Tickets Count']).replace(',', ''))
+                except: c_t = 0
+                try: c_q = float(str(row['Service Quality']).replace('%', ''))
+                except: c_q = 100
 
                 if row['Tickets Count'] != '-':
                     display_df.at[idx, 'Tickets Count'] = add_arrow(row['Tickets Count'], c_t, p_t)
                 if row['Service Quality'] != '-':
                     display_df.at[idx, 'Service Quality'] = add_arrow(row['Service Quality'], c_q, p_q, is_p=True)
         except Exception:
-            pass
-
+            pass 
+        
         display_df["Expert"] = display_df["Expert"].apply(lambda v: f"🥇 {v}" if v == gold_exp else (f"🥈 {v}" if v == silver_exp else (f"🥉 {v}" if v == bronze_exp else v)))
 
         def style_performers(row):
@@ -3353,7 +3368,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
             elif "🥇" in exp: styles = ['background-color: #fef08a; color: #854d0e; font-weight: 800'] * len(row)
             elif "🥈" in exp: styles = ['background-color: #e2e8f0; color: #334155; font-weight: 800'] * len(row)
             elif "🥉" in exp: styles = ['background-color: #ffedd5; color: #9a3412; font-weight: 800'] * len(row)
-
+            
             if "Prospected Incentive" in row.index and exp != "🏆 Team AVG":
                 inc_val = str(row["Prospected Incentive"]).replace(',', '').replace(' EGP', '').strip()
                 try:
@@ -3362,9 +3377,8 @@ if "👥 Team Performance & KPIs" in tabs_list:
                         styles[row.index.get_loc("Prospected Incentive")] += '; background-color: #fef2f2; color: #dc2626; font-weight: 900; border: 2px solid #fca5a5;'
                     else:
                         styles[row.index.get_loc("Prospected Incentive")] += '; background-color: #f0fdf4; color: #16a34a; font-weight: 900; border: 2px solid #86efac;'
-                except Exception:
-                    pass
-
+                except: pass
+                
             if "AFR" in row.index and row["AFR"] != "-":
                 afr_str = str(row["AFR"]).split(" ")[0]
                 try:
@@ -3374,21 +3388,21 @@ if "👥 Team Performance & KPIs" in tabs_list:
                         styles[row.index.get_loc("AFR")] += '; color: #16a34a; font-weight: 900;'
                     else:
                         styles[row.index.get_loc("AFR")] += '; color: #dc2626; font-weight: 900;'
-                except Exception:
-                    pass
-
+                except: pass
+                
             return styles
 
         display_df = display_df[["Expert", "Awards", "Rank", "Working Days", "Tickets Count", "Emails Count", "Reopen Rate", "JHAH Requests", "Support Requests", "Cases/Day", "Bonus Score", "% Achievement from Target", "AFR", "Service Time", "Service Quality", "Prospected Incentive"]]
-
-        try:
+        
+        try: 
             html_table = display_df.style.apply(style_performers, axis=1).set_properties(**{'text-align': 'center'}).set_properties(subset=['Expert'], **{'font-weight': '900', 'color': '#0f172a'}).hide(axis="index").to_html()
-        except Exception:
-            try:
+        except Exception: 
+            try: 
                 html_table = display_df.style.apply(style_performers, axis=1).set_properties(**{'text-align': 'center'}).set_properties(subset=['Expert'], **{'font-weight': '900', 'color': '#0f172a'}).hide_index().to_html()
-            except Exception:
+            except Exception: 
                 html_table = display_df.style.apply(style_performers, axis=1).set_properties(**{'text-align': 'center'}).set_properties(subset=['Expert'], **{'font-weight': '900', 'color': '#0f172a'}).to_html()
-
+        
+        # ── TOP 3 PODIUM WITH PHOTOS (Visible to Everyone · Numbers Private for Experts) ──
         if len(sc) >= 3:
             st.markdown("### 🏆 Top 3 Performers Podium")
             _p1, _p2, _p3 = sc.iloc[0], sc.iloc[1], sc.iloc[2]
@@ -3438,8 +3452,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
         st.markdown("### 🔍 Quality Issues Log (Current Period)")
         if not df_q_filtered.empty:
             q_view = df_q_filtered[df_q_filtered['Display_Expert'] == aname].copy() if is_exp else (df_q_filtered[df_q_filtered['Display_Expert'].isin([x for x in OFFICIAL_EXPERTS if x in sel_agents_t2])] if sel_agents_t2 else df_q_filtered.copy())
-            if q_view.empty:
-                st.success("🎉 No quality issues recorded for the selected expert(s) in this period!")
+            if q_view.empty: st.success("🎉 No quality issues recorded for the selected expert(s) in this period!")
             else:
                 disp_q = q_view[['Date', 'Expert Name', 'Ticket ID', 'Severity', 'Reason', 'Deduction']].copy().rename(columns={'Deduction': 'Deduction (%)'})
                 disp_q['Deduction (%)'] = disp_q['Deduction (%)'].apply(lambda x: f"-{x}%")
@@ -3447,50 +3460,48 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 def style_q(row):
                     sev, styles = str(row['Severity']).lower(), ['background-color: #ffffff; color: #1e293b; font-weight: 600'] * len(row)
                     for i, col in enumerate(row.index):
-                        if col in ['Severity', 'Deduction (%)']:
+                        if col in ['Severity', 'Deduction (%)']: 
                             if 'critical' in sev: styles[i] = 'background-color: #fef2f2; color: #7f1d1d; font-weight: 900;'
                             elif 'major' in sev: styles[i] = 'background-color: #fee2e2; color: #b91c1c; font-weight: 900;'
                             elif 'medium' in sev: styles[i] = 'background-color: #ffedd5; color: #c2410c; font-weight: 900;'
                             elif 'minor' in sev: styles[i] = 'background-color: #dbeafe; color: #1d4ed8; font-weight: 900;'
                     return styles
-
+                
                 styled_q = disp_q.style.apply(style_q, axis=1).set_properties(**{"text-align": "center"})
-                try:
+                try: 
                     html_q_table = styled_q.hide(axis="index").to_html()
-                except Exception:
-                    try:
+                except Exception: 
+                    try: 
                         html_q_table = styled_q.hide_index().to_html()
-                    except Exception:
+                    except Exception: 
                         html_q_table = styled_q.to_html()
-
+                    
                 st.markdown(f'<div class="scorecard-container">{html_q_table}</div>', unsafe_allow_html=True)
-        else:
-            st.info("No quality issues logged in the system for this specific period.")
-
+        else: st.info("No quality issues logged in the system for this specific period.")
+        
         if is_admin():
-            st.divider()
-            st.markdown("#### 📥 Export Team Performance Report")
-            csv_sc = display_df.copy()
-            csv_sc["Expert"] = csv_sc["Expert"].apply(lambda x: re.sub(r'^[🥇🥈🥉]\s*', '', str(x)))
+            st.divider(); st.markdown("#### 📥 Export Team Performance Report")
+            csv_sc = display_df.copy(); csv_sc["Expert"] = csv_sc["Expert"].apply(lambda x: re.sub(r'^[🥇🥈🥉]\s*', '', str(x)))
             st.download_button("📥 Download Team Scorecard (CSV)", csv_sc.to_csv(index=False).encode('utf-8-sig'), f"Team_Scorecard_{d_from}_to_{d_to}.csv", "text/csv", use_container_width=True)
-
-            st.divider()
-            st.markdown("#### ✉️ Automated Performance Reports")
+            
+            st.divider(); st.markdown("#### ✉️ Automated Performance Reports")
             st.info("💡 يمكنك إرسال التقرير فوراً للإيميل الشخصي للموظف بدلاً من فتحه كمسودة.")
-
+            
             c_mail1, c_mail2 = st.columns([2, 1])
             with c_mail1:
                 sel_email_agent = st.selectbox("Select Agent for Report", [x for x in sc_final["Expert"] if "🏆 Team AVG" not in x])
-
+            
             if sel_email_agent:
                 clean_agent_name = re.sub(r'^[🥇🥈🥉]\s*', '', str(sel_email_agent))
                 arow, trow = sc_final[sc_final["Expert"] == sel_email_agent].iloc[0], sc_final[sc_final["Expert"] == "🏆 Team AVG"].iloc[0]
-
+                
                 rank_str = str(arow.get('Rank', '-'))
                 rank_badge = "🥇 1st Place" if rank_str == "1" else ("🥈 2nd Place" if rank_str == "2" else ("🥉 3rd Place" if rank_str == "3" else f"#{rank_str} Place"))
                 rank_msg = f"<br><br>🏆 <b>Team Ranking:</b> I am proud to share that you have successfully secured <b>{rank_badge}</b> in the overall team leaderboard this period! 🌟"
 
+                # Get the logged-in admin's info for the signature
                 admin_name = cur_user().get("display_name", "Team Leader")
+                admin_email = cur_user().get("personal_email", "")
 
                 email_html_table = f"""
                 <table style="width:100%; border-collapse: collapse; margin: 20px 0; font-family: Arial, sans-serif; font-size: 13px; border: 1px solid #e2e8f0; text-align:center;">
@@ -3535,18 +3546,23 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 """
                 st.markdown("##### 📝 Email Preview")
                 st.markdown(f"<div style='background:#ffffff; padding:2rem; border-radius:12px; border:1px solid #cbd5e1; font-size:1.1rem; color:#334155;'>Dear **{clean_agent_name}**,<br><br>As we review the performance for the period from **{d_from}** to **{d_to}**, I wanted to share your metrics and highlight your contributions.{rank_msg}<br>{email_html_table}<br>Thank you for your hard work!<br><br>Best regards,<br><b>{admin_name}</b><br>Team Leader</div>", unsafe_allow_html=True)
-
+                
                 subj = f"Your Performance Review ({d_from} to {d_to}) - {clean_agent_name}"
                 safe_subj = urllib.parse.quote(subj)
-
+                
                 target_agent_email = ""
                 for un, udata in st.session_state.db_users.items():
                     if udata.get("display_name") == clean_agent_name or udata.get("agent_name") == clean_agent_name:
                         target_agent_email = udata.get("personal_email", "")
                         break
-
+                        
                 mail_link = f"https://mail.google.com/mail/?view=cm&fs=1&to={target_agent_email}&su={safe_subj}"
-
+                target_agent_email = ""
+                for un, udata in st.session_state.db_users.items():
+                    if udata.get("display_name") == clean_agent_name or udata.get("agent_name") == clean_agent_name:
+                        target_agent_email = udata.get("personal_email", "")
+                        break
+                        
                 with c_mail2:
                     st.write("")
                     st.write("")
@@ -3560,7 +3576,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
                                     st.success("✅ Email Sent Successfully!")
                                 else:
                                     st.error("❌ Failed to send email. Check SMTP settings.")
-
+                
                 st.markdown(f'<a href="{mail_link}" target="_blank" style="display:block; padding:0.5rem 1rem; background-color:#f1f5f9; color:#475569; text-decoration:none; border-radius:8px; font-weight:700; font-size:1rem; width:100%; text-align:center; border: 1px solid #cbd5e1; margin-top: 5px;">🌐 Open Draft in Gmail Instead</a>', unsafe_allow_html=True)
 
 # ── TAB 3 — Manual Overrides (Admin Only) ─────────────────────────────────────────
@@ -3569,56 +3585,43 @@ if "✏️ Manual Overrides" in tabs_list:
         st.markdown("### 🎯 Global Targets & SLAs")
         with st.form("global_target_form"):
             c1, c2 = st.columns(2)
-            with c1:
-                new_target = st.number_input("Daily Target (Cases/Day)", value=int(global_target), step=1, min_value=0)
-            with c2:
-                new_sla = st.number_input("SLA Target for AFR (Minutes)", value=float(global_sla_afr), step=1.0, min_value=1.0)
+            with c1: new_target = st.number_input("Daily Target (Cases/Day)", value=int(global_target), step=1, min_value=0)
+            with c2: new_sla = st.number_input("SLA Target for AFR (Minutes)", value=float(global_sla_afr), step=1.0, min_value=1.0)
             if st.form_submit_button("💾 Save Global Parameters", use_container_width=True):
-                if "GLOBAL_SETTINGS" not in overrides():
-                    overrides()["GLOBAL_SETTINGS"] = {}
+                if "GLOBAL_SETTINGS" not in overrides(): overrides()["GLOBAL_SETTINGS"] = {}
                 overrides()["GLOBAL_SETTINGS"]["GLOBAL_TARGET"] = new_target
                 overrides()["GLOBAL_SETTINGS"]["SLA_AFR"] = new_sla
-                _save_store()
-                st.success("✅ Saved Successfully!")
-                st.rerun()
+                _save_store(); st.success("✅ Saved Successfully!"); st.rerun()
 
         st.divider()
         st.markdown("### 🤫 Secret Agent Ticket Adjustments (Daily Tasks)")
         st.info("💡 استخدم هذه الأداة لتعويض موظف بحالات افتراضية إذا قضى جزء من يومه في مهام أخرى (تاسكات)، أو لخصم حالات. التعديلات ترتبط بيوم محدد وسيتم تجميعها تلقائياً حسب الفلتر الزمني.")
         with st.form("secret_adj_form"):
             c_adj1, c_adj2, c_adj3 = st.columns(3)
-            with c_adj1:
-                adj_date = st.date_input("تاريخ التاسك", value=pd.to_datetime(d_to))
-            with c_adj2:
-                adj_agent = st.selectbox("الموظف", OFFICIAL_EXPERTS)
-            with c_adj3:
-                adj_val = st.number_input("عدد الحالات (+ إضافة / - خصم)", value=0, step=1)
-
+            with c_adj1: adj_date = st.date_input("تاريخ التاسك", value=pd.to_datetime(d_to))
+            with c_adj2: adj_agent = st.selectbox("الموظف", OFFICIAL_EXPERTS)
+            with c_adj3: adj_val = st.number_input("عدد الحالات (+ إضافة / - خصم)", value=0, step=1)
+            
             if st.form_submit_button("💾 تسجيل الحالات للموظف", use_container_width=True):
                 adj_d_str = adj_date.strftime("%Y-%m-%d")
-                if "daily_adjustments" not in overrides():
-                    overrides()["daily_adjustments"] = {}
-                if adj_d_str not in overrides()["daily_adjustments"]:
-                    overrides()["daily_adjustments"][adj_d_str] = {}
+                if "daily_adjustments" not in overrides(): overrides()["daily_adjustments"] = {}
+                if adj_d_str not in overrides()["daily_adjustments"]: overrides()["daily_adjustments"][adj_d_str] = {}
                 current_adj = overrides()["daily_adjustments"][adj_d_str].get(adj_agent, 0)
                 overrides()["daily_adjustments"][adj_d_str][adj_agent] = current_adj + adj_val
                 _save_store()
-                st.success(f"✅ تم إضافة {adj_val} حالة للزميل {adj_agent} في يوم {adj_d_str} بنجاح!")
-                st.rerun()
-
+                st.success(f"✅ تم إضافة {adj_val} حالة للزميل {adj_agent} في يوم {adj_d_str} بنجاح!"); st.rerun()
+                
         if "daily_adjustments" in overrides() and overrides()["daily_adjustments"]:
             with st.expander("🔍 سجل التعديلات اليدوية (حسب الأيام)"):
                 adj_data = []
                 for dt, adjs in overrides()["daily_adjustments"].items():
                     for ag, v in adjs.items():
-                        if v != 0:
-                            adj_data.append({"التاريخ": dt, "الموظف": ag, "الحالات المضافة/المخصومة": v})
+                        if v != 0: adj_data.append({"التاريخ": dt, "الموظف": ag, "الحالات المضافة/المخصومة": v})
                 if adj_data:
                     st.dataframe(pd.DataFrame(adj_data), hide_index=True, use_container_width=True)
                 if st.button("🗑️ مسح كل التعديلات اليدوية المسجلة"):
                     overrides()["daily_adjustments"] = {}
-                    _save_store()
-                    st.rerun()
+                    _save_store(); st.rerun()
 
 # ── TAB 4 — Team Profiles (Admin & Expert) ────────────────────────────────────────
 if "🧑‍🤝‍🧑 Team Profiles" in tabs_list:
@@ -3638,10 +3641,7 @@ if "🧑‍🤝‍🧑 Team Profiles" in tabs_list:
                     if st.button("💾 حفظ الصورة الشخصية", key="btn_self_ph_tp", use_container_width=True):
                         _b64_self = encode_profile_photo_b64(_my_up_ph)
                         if update_sheet_user_photo(me(), _b64_self):
-                            st.success("✅ تم تحديث صورتك بنجاح!")
-                            time.sleep(1)
-                            st.cache_data.clear()
-                            st.rerun()
+                            st.success("✅ تم تحديث صورتك بنجاح!"); time.sleep(1); st.cache_data.clear(); st.rerun()
             with _mp2:
                 with st.form("tp_self_details_form"):
                     _f_c1, _f_c2 = st.columns(2)
@@ -3662,16 +3662,13 @@ if "🧑‍🤝‍🧑 Team Profiles" in tabs_list:
                             "personal_email": _tp_email.strip()
                         }
                         update_sheet_profile(me(), _updated_self)
-                        st.success("✅ تم حفظ بياناتك وإيميلك بنجاح!")
-                        time.sleep(1)
-                        st.cache_data.clear()
-                        st.rerun()
+                        st.success("✅ تم حفظ بياناتك وإيميلك بنجاح!"); time.sleep(1); st.cache_data.clear(); st.rerun()
 
         st.write("")
         team_members = [(uid, u) for uid, u in st.session_state.db_users.items() if u["role"] in ["expert", "admin", "supervisor"]]
         cols = st.columns(3)
         for i, (uid, member) in enumerate(team_members):
-            photo_url = member.get("photo", "") or "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+            photo_url = member.get("photo", "") or "https://cdn-icons-png.flaticon.com/512/3135/3135715.png" 
             r_badge = "👑 ADMIN" if member['role'] == 'admin' else ("👁️ SUPERVISOR" if member['role'] == 'supervisor' else "⭐ EXPERT")
             safe_dn = html.escape(str(member.get('display_name', 'Unknown')))
             safe_uid = html.escape(str(uid))
@@ -3699,6 +3696,7 @@ if "🧑‍🤝‍🧑 Team Profiles" in tabs_list:
             """
             cols[i % 3].markdown(card_html, unsafe_allow_html=True)
 
+
 # ── TAB 5 — Great Achievements (Admin & Expert) ────────────────────────────────────────
 if "🌟 Great Achievements" in tabs_list:
     achiev_tab_idx = tabs_list.index("🌟 Great Achievements")
@@ -3706,23 +3704,23 @@ if "🌟 Great Achievements" in tabs_list:
         st.markdown("### 🌟 حائط الإنجازات (Wall of Fame)")
         st.markdown("هنا بنسجل كل المشاكل المعقدة اللي اتحلت بشكل جذري والأفكار اللي طورت الشغل، عشان نفضل فاكرين ومقدرين مجهود التيم 👏")
         st.divider()
-
+        
         if 'df_achievements' in globals() and not df_achievements.empty:
             if 'Date' in df_achievements.columns:
                 df_achievements['Parsed_Date'] = pd.to_datetime(df_achievements['Date'], errors='coerce')
                 df_achievements = df_achievements.sort_values(by='Parsed_Date', ascending=False).fillna("")
-
+            
             for _, row in df_achievements.iterrows():
                 title = row.get("Title", "إنجاز جديد") if "Title" in df_achievements.columns else "إنجاز بدون عنوان"
                 date_str = row.get("Date", "") if "Date" in df_achievements.columns else ""
                 expert = row.get("Expert Name", "") if "Expert Name" in df_achievements.columns else ""
                 desc = row.get("Description", "") if "Description" in df_achievements.columns else ""
                 link = row.get("Link", "") if "Link" in df_achievements.columns else ""
-
+                
                 link_html = f'<a href="{link}" target="_blank" style="background:#2563eb; color:white; padding:8px 16px; border-radius:6px; text-decoration:none; font-weight:bold; font-size:0.9rem; display:inline-block; margin-top:10px;">🔗 عرض التفاصيل</a>' if str(link).strip() and str(link).strip() != "nan" else ""
                 exp_html = f'<span style="color:#0ea5e9; font-weight:bold; margin-left:15px;">👤 {expert}</span>' if str(expert).strip() and str(expert).strip() != "nan" else ""
                 date_html = f'<span style="color:#64748b; font-size:0.9rem;">📅 {date_str}</span>' if str(date_str).strip() and str(date_str).strip() != "nan" else ""
-
+                
                 card = f"""
                 <div dir="auto" style="background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%); border-right: 5px solid #f59e0b; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06); margin-bottom: 1.5rem; transition: transform 0.2s;">
                     <h3 style="margin-top:0; margin-bottom: 8px; color:#0f172a; font-size:1.4rem;">🚀 {title}</h3>
@@ -3735,14 +3733,16 @@ if "🌟 Great Achievements" in tabs_list:
         else:
             st.info("لم يتم تسجيل أي إنجازات حتى الآن. تأكد من وجود شيت 'Achievements' في جوجل شيتس لتظهر هنا!")
 
-# ── TAB 6 — Period Comparison ────────────────────────────────────────────────
+
+
+# ── TAB 6 — Period Comparison ────────────────────────────────────────
 if "⚖️ Period Comparison" in tabs_list:
     comp_tab_idx = tabs_list.index("⚖️ Period Comparison")
     with tabs[comp_tab_idx]:
         st.markdown("### ⚖️ Period-over-Period (PoP) Comparison")
         st.markdown("قارن أداء الفريق بين فترتين زمنيتين مختلفتين لمعرفة معدلات التطور وتغيرات حجم العمل.")
         st.divider()
-
+        
         col_p1, col_p2 = st.columns(2)
         with col_p1:
             st.info("📅 الفترة الأولى (فترة الأساس)")
@@ -3750,52 +3750,47 @@ if "⚖️ Period Comparison" in tabs_list:
         with col_p2:
             st.success("📅 الفترة الثانية (فترة المقارنة)")
             p2_dates = st.date_input("حدد الفترة الثانية", value=(d_from, d_to), key="p2_dates")
-
+            
         if isinstance(p1_dates, (list, tuple)) and len(p1_dates) == 2 and isinstance(p2_dates, (list, tuple)) and len(p2_dates) == 2:
             p1_from, p1_to = p1_dates
             p2_from, p2_to = p2_dates
-
+            
             df_p1 = df_raw[(df_raw["Date Only"] >= p1_from) & (df_raw["Date Only"] <= p1_to)].copy()
             df_p2 = df_raw[(df_raw["Date Only"] >= p2_from) & (df_raw["Date Only"] <= p2_to)].copy()
-
+            
             if sel_hic:
                 df_p1 = df_p1[df_p1["HIC"].isin(sel_hic)]
                 df_p2 = df_p2[df_p2["HIC"].isin(sel_hic)]
             if sel_req_type:
                 df_p1 = df_p1[df_p1["Request Type"].isin(sel_req_type)]
                 df_p2 = df_p2[df_p2["Request Type"].isin(sel_req_type)]
-
+                
             days_p1 = max(1, (p1_to - p1_from).days + 1)
             days_p2 = max(1, (p2_to - p2_from).days + 1)
-
-            p1_total = len(df_p1)
-            p2_total = len(df_p2)
-            p1_avg = p1_total / days_p1
-            p2_avg = p2_total / days_p2
+            
+            p1_total = len(df_p1); p2_total = len(df_p2)
+            p1_avg = p1_total / days_p1; p2_avg = p2_total / days_p2
             p1_afr = df_p1["Response Take (min)"].mean() if not df_p1.empty and "Response Take (min)" in df_p1.columns else 0
             p2_afr = df_p2["Response Take (min)"].mean() if not df_p2.empty and "Response Take (min)" in df_p2.columns else 0
             p1_tat = df_p1["Request Take (min)"].mean() if not df_p1.empty and "Request Take (min)" in df_p1.columns else 0
             p2_tat = df_p2["Request Take (min)"].mean() if not df_p2.empty and "Request Take (min)" in df_p2.columns else 0
-
+            
             st.markdown("<br>#### 📊 ملخص مقارنة الأداء (الفترة 2 مقارنة بـ الفترة 1)", unsafe_allow_html=True)
-
+            
             def dual_kpi(label, v1, v2, is_time=False, inverse=False):
                 val1_str = fmt_m(v1) if is_time else (f"{v1:.1f}" if isinstance(v1, float) else f"{v1:,}")
                 val2_str = fmt_m(v2) if is_time else (f"{v2:.1f}" if isinstance(v2, float) else f"{v2:,}")
                 chg = calc_change(v2, v1)
-
+                
                 if pd.isna(chg):
-                    badge_html = '<div style="display:inline-block; font-size: 0.95rem; padding: 4px 12px; border-radius: 12px; font-weight: 800; color: #94a3b8; background-color: #f1f5f9; border: 1px solid #cbd5e1;">N/A</div>'
+                    badge_html = f'<div style="display:inline-block; font-size: 0.95rem; padding: 4px 12px; border-radius: 12px; font-weight: 800; color: #94a3b8; background-color: #f1f5f9; border: 1px solid #cbd5e1;">N/A</div>'
                 else:
-                    if chg > 0:
-                        arrow, color = "▲", ("#dc2626" if inverse else "#16a34a")
-                    elif chg < 0:
-                        arrow, color = "▼", ("#16a34a" if inverse else "#dc2626")
-                    else:
-                        arrow, color = "−", "#94a3b8"
+                    if chg > 0: arrow, color = "▲", ("#dc2626" if inverse else "#16a34a")
+                    elif chg < 0: arrow, color = "▼", ("#16a34a" if inverse else "#dc2626")
+                    else: arrow, color = "−", "#94a3b8"
                     bg_color = color + "15"
                     badge_html = f'<div style="display:inline-block; font-size: 0.95rem; padding: 4px 12px; border-radius: 12px; font-weight: 800; color: {color}; background-color: {bg_color}; border: 1px solid {color}40;">{arrow} {abs(chg):.1f}%</div>'
-
+                
                 return f'''
                 <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:1.2rem; text-align:center; box-shadow:0 2px 4px rgba(0,0,0,0.02); position:relative; margin-bottom: 15px;">
                     <div style="font-size:1.05rem; color:#64748b; font-weight:800; margin-bottom:12px;">{label}</div>
@@ -3813,32 +3808,32 @@ if "⚖️ Period Comparison" in tabs_list:
                     {badge_html}
                 </div>
                 '''
-
+                
             cc1, cc2, cc3, cc4 = st.columns(4)
             cc1.markdown(dual_kpi("إجمالي التيكتات", p1_total, p2_total), unsafe_allow_html=True)
             cc2.markdown(dual_kpi("المتوسط اليومي", p1_avg, p2_avg), unsafe_allow_html=True)
             cc3.markdown(dual_kpi("AFR (متوسط سرعة الرد)", p1_afr, p2_afr, is_time=True, inverse=True), unsafe_allow_html=True)
             cc4.markdown(dual_kpi("TAT (متوسط سرعة الحل)", p1_tat, p2_tat, is_time=True, inverse=True), unsafe_allow_html=True)
-
+            
             st.divider()
             st.markdown("#### 📈 مقارنة أنواع الطلبات بين الفترتين")
-
+            
             p1_counts = df_p1['Request Type'].value_counts().reset_index()
             p1_counts.columns = ['Request Type', 'Volume']
             p1_counts['Period'] = 'الفترة الأولى'
-
+            
             p2_counts = df_p2['Request Type'].value_counts().reset_index()
             p2_counts.columns = ['Request Type', 'Volume']
             p2_counts['Period'] = 'الفترة الثانية'
-
+            
             comp_df = pd.concat([p1_counts, p2_counts], ignore_index=True)
-
+            
             if not comp_df.empty:
-                fig_comp = px.bar(comp_df, x="Request Type", y="Volume", color="Period", barmode="group",
+                fig_comp = px.bar(comp_df, x="Request Type", y="Volume", color="Period", barmode="group", 
                                   color_discrete_sequence=["#94a3b8", "#2563eb"])
                 fig_comp.update_traces(texttemplate='%{y}', textposition='outside')
-                fig_comp.update_layout(**THEME,
-                                       margin=dict(l=10, r=10, t=30, b=10), height=450,
+                fig_comp.update_layout(**THEME, 
+                                       margin=dict(l=10, r=10, t=30, b=10), height=450, 
                                        legend_title_text="الفترة الزمنية", xaxis_title="", yaxis_title="حجم الطلبات")
                 st.plotly_chart(fig_comp, use_container_width=True)
             else:
@@ -3846,7 +3841,7 @@ if "⚖️ Period Comparison" in tabs_list:
         else:
             st.warning("رجاءً تأكد من اختيار فترة زمنية صحيحة (تاريخ بداية ونهاية) لكل من الفترتين.")
 
-# ── TAB 7 — Motivation & Daily Emails (Admin Only) ────────────────────────────────
+# ── TAB 7 — Motivation & Daily Emails (Admin Only) ────────────────────────────────────────
 if "✉️ Motivation & Daily Emails" in tabs_list:
     mot_idx = tabs_list.index("✉️ Motivation & Daily Emails")
     with tabs[mot_idx]:
@@ -4114,6 +4109,11 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
             _daily_subj = st.text_input("عنوان الإيميل اليومي التحفيزي", key="mot_daily_subj")
             _daily_note = st.text_area("رسالة التحفيز / تركيز اليوم", height=145, key="mot_daily_note")
 
+            _tot_d = total if "total" in locals() else 0
+            _avg_d = curr_avg_per_day if "curr_avg_per_day" in locals() else 0.0
+            _afr_d = fmt_m(curr_afr_val) if "curr_afr_val" in locals() else "00:00:00"
+            _tat_d = fmt_m(curr_tat_val) if "curr_tat_val" in locals() else "00:00:00"
+
             _daily_html = (
                 '<!DOCTYPE html><html><head><meta charset="utf-8">'
                 '<style>@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap");'
@@ -4176,4 +4176,6 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
                 _gm_daily_url = f"https://mail.google.com/mail/?view=cm&fs=1&bcc={urllib.parse.quote(_bcc_str)}&su={urllib.parse.quote(_daily_subj)}&body={urllib.parse.quote(_daily_note)}"
                 st.markdown(f'<a href="{_gm_daily_url}" target="_blank" style="display:block; padding:0.55rem 1rem; background-color:#f1f5f9; color:#0f172a; text-decoration:none; border-radius:10px; font-weight:700; font-size:0.92rem; text-align:center; border:1px solid #cbd5e1;">🌐 فتح مسودة جماعية في Gmail</a>', unsafe_allow_html=True)
 
+
 st.info(f"⏱️ Operational Sync Status: Metrics loaded completely across {len(df)} synced records.")
+# --- END OF SCRIPT ---
