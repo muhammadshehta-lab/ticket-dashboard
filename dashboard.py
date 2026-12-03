@@ -1824,6 +1824,21 @@ def resolve_effective_target(d_start, d_end, overrides_store, fallback_global_ta
             except Exception:
                 continue
 
+    # Also check top-level PERIOD_KEY entries in overrides_store ("YYYY-MM-DD_YYYY-MM-DD": {...})
+    for k, v in overrides_store.items():
+        if isinstance(v, dict) and "_" in str(k) and k not in ("GLOBAL_SETTINGS", "daily_adjustments", "period_targets"):
+            parts = str(k).split("_")
+            if len(parts) == 2:
+                try:
+                    f_d = pd.to_datetime(parts[0]).date()
+                    t_d = pd.to_datetime(parts[1]).date()
+                    tg_raw = v.get("daily_target", v.get("target", v.get("GLOBAL_TARGET", 0)))
+                    tg = float(tg_raw or 0)
+                    if tg > 0 and f_d <= t_d:
+                        period_entries.append((f_d, t_d, tg))
+                except Exception:
+                    continue
+
     if period_entries:
         period_entries.sort(key=lambda x: ((x[1] - x[0]).days, -x[2]))
         day_targets = []
@@ -1850,7 +1865,7 @@ def resolve_effective_target(d_start, d_end, overrides_store, fallback_global_ta
     if fallback_global_target and float(fallback_global_target) > 0:
         return float(fallback_global_target), True, 100.0, f"Global Target ({float(fallback_global_target):.1f}/day)"
 
-    return 0.0, False, 0.0, "No Target Configured"
+    return 0.0, False, 0.0, "Auto Team Average (Daily Target = 0)"
 
 effective_target, has_explicit_target, target_cov_pct, target_source_desc = resolve_effective_target(
     d_from, d_to, run_overrides, global_target
@@ -1924,11 +1939,17 @@ def compute_period_avg_metrics(df_tickets, df_q_all, df_b_all, roster_df, out_re
 
     for m_s, m_e, _ in month_buckets:
         m_rost = get_roster_stats(roster_df, m_s, m_e)
+        team_m_wd = sum(m_rost.get(e, {}).get("wd", 0) for e in OFFICIAL_EXPERTS)
+
         m_tix_df = df_tickets[(df_tickets["Date Only"] >= m_s) & (df_tickets["Date Only"] <= m_e)] if not df_tickets.empty else pd.DataFrame()
         m_tix_cnt = {}
+        m_active_days = {}
         if not m_tix_df.empty:
-            for k, v in m_tix_df.groupby(m_tix_df["Assigned By"].astype(str).str.strip().str.lower())["Request ID"].count().items():
+            _low_ag = m_tix_df["Assigned By"].astype(str).str.strip().str.lower()
+            for k, v in m_tix_df.groupby(_low_ag)["Request ID"].count().items():
                 m_tix_cnt[str(k)] = int(v)
+            for k, v in m_tix_df.groupby(_low_ag)["Date Only"].nunique().items():
+                m_active_days[str(k)] = int(v)
 
         m_q_ded = {}
         if not q_df_prep.empty:
@@ -1962,26 +1983,35 @@ def compute_period_avg_metrics(df_tickets, df_q_all, df_b_all, roster_df, out_re
                     if ag in m_adj: m_adj[ag] += int(val)
                 tmp_d += timedelta(days=1)
 
+        m_eff_wd = {}
         month_cpds = {}
         for exp in OFFICIAL_EXPERTS:
             el = exp.lower()
             wd = m_rost.get(exp, {}).get("wd", 0)
             tix = m_tix_cnt.get(el, 0) + m_adj.get(exp, 0)
             tot_c = tix + m_out.get(el, 0)
-            if wd > 0 or tot_c > 0:
-                month_cpds[el] = tot_c / max(1, wd)
+            if team_m_wd > 0:
+                if wd > 0:
+                    m_eff_wd[el] = wd
+                    month_cpds[el] = tot_c / wd
+            else:
+                act_d = m_active_days.get(el, 0)
+                if act_d > 0 and tot_c > 0:
+                    m_eff_wd[el] = act_d
+                    month_cpds[el] = tot_c / act_d
 
-        m_mean_cpd = 0.0
+        if not month_cpds:
+            continue
+
+        m_target, _, _, _ = resolve_effective_target(m_s, m_e, overrides_store, target_val)
+        m_mean_cpd = float(np.mean(list(month_cpds.values()))) if month_cpds else 0.0
 
         for exp in OFFICIAL_EXPERTS:
             el = exp.lower()
-            wd = m_rost.get(exp, {}).get("wd", 0)
-            tix = m_tix_cnt.get(el, 0) + m_adj.get(exp, 0)
-            tot_c = tix + m_out.get(el, 0)
-            if wd <= 0 and tot_c <= 0:
+            if el not in month_cpds:
                 continue
-            cpd = tot_c / max(1, wd)
-            base_ach = (cpd / target_val * 100.0) if target_val > 0 else ((cpd / m_mean_cpd * 100.0) if m_mean_cpd > 0 else 0.0)
+            cpd = month_cpds[el]
+            base_ach = (cpd / m_target * 100.0) if m_target > 0 else ((cpd / m_mean_cpd * 100.0) if m_mean_cpd > 0 else 0.0)
             ach_m = base_ach + float(m_b_qty.get(el, 0.0))
             qual_m = 100.0 - float(m_q_ded.get(el, 0.0)) + float(m_b_qual.get(el, 0.0))
             inc_m = min(2500.0 * (ach_m / 100.0), 2500.0) + (600.0 * (qual_m / 100.0))
@@ -2703,6 +2733,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
                 try: v = float(val)
                 except: return "0.0"
                 if effective_target > 0: return f"{(v / effective_target * 100):.1f}"
+                if mean_cases_g > 0: return f"{(v / mean_cases_g * 100):.1f}"
                 return "0.0"
                 
             _official_rank_idx_g = {name.lower(): idx for idx, name in enumerate(OFFICIAL_EXPERTS)}
@@ -2733,7 +2764,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
             sc_g["_sort_tix"] = pd.to_numeric(sc_g["Tickets Count"], errors="coerce").fillna(0).astype(int)
             sc_g["_sort_roster_ord"] = sc_g["Expert"].apply(lambda x: _official_rank_idx_g.get(str(x).strip().lower(), 999))
             sc_g.sort_values(
-                by=["_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
+                by=["_inc_num_g", "_ach_num_g", "_qual_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
                 ascending=[False, False, False, False, False, True, True],
                 kind="mergesort",
                 inplace=True,
@@ -3009,10 +3040,11 @@ if "🔮 Workload Forecast" in tabs_list:
 if "👥 Team Performance & KPIs" in tabs_list:
     with tabs[tabs_list.index("👥 Team Performance & KPIs")]:
         st.markdown("### 👥 Team Performance and KPIs")
-        if not has_explicit_target or effective_target <= 0:
-            st.warning("⚠️ لم يتم تحديد **Daily Target** في الإعدادات (`Manual Overrides`)؛ نسبة التحقيق والحافز والترتيب لن تعتمد على متوسط زملاء الفريق بصمت — يرجى ضبط التارجت اليومي للحصول على تقييم دقيق مقابل الهدف.")
-        elif is_admin():
-            st.caption(f"🎯 Target Basis: **{effective_target:.1f} Cases/Day** ({target_source_desc})")
+        if is_admin():
+            if has_explicit_target and effective_target > 0:
+                st.caption(f"🎯 Target Basis: **{effective_target:.1f} Cases/Day** ({target_source_desc})")
+            else:
+                st.info("💡 **Daily Target = 0 (تلقائي):** يتم حالياً حساب نسبة التحقيق والحافز بناءً على **متوسط الفريق الشهري** تلقائياً. يمكنك تحديد رقم تارجت يومي ثابت من تبويب `✏️ Manual Overrides` إذا أردت التقييم على رقم محدد.")
         aname = my_agent_name()
         is_exp = (st.session_state.role == "expert" and aname)
         sel_agents_t2 = [] if is_exp else st.multiselect("Filter by Expert Name", sorted(df_raw["Assigned By"].dropna().unique()), key="t2_agents")
@@ -3123,6 +3155,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
             try: v = float(val)
             except: return "0.0"
             if effective_target > 0: return f"{(v / effective_target * 100):.1f}"
+            if mean_cases_val > 0: return f"{(v / mean_cases_val * 100):.1f}"
             return "0.0"
             
         _official_rank_idx = {name.lower(): idx for idx, name in enumerate(OFFICIAL_EXPERTS)}
@@ -3161,7 +3194,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
             sc["_sort_afr"] = pd.to_numeric(sc["_AFR_val"], errors="coerce").fillna(999999.0)
             sc["_sort_roster_ord"] = sc["Expert"].apply(lambda x: _official_rank_idx.get(str(x).strip().lower(), 999))
             sc.sort_values(
-                by=["_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
+                by=["_inc_num", "_ach_num", "_qual_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
                 ascending=[False, False, False, False, False, True, True, True],
                 kind="mergesort",
                 inplace=True,
