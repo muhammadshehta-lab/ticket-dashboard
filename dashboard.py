@@ -729,21 +729,18 @@ def _calc_incentive(ach_pct, qual_pct):
     a_clamped = max(0.0, float(ach_pct))
     return round(min(2500.0 * (a_clamped / 100.0), 2500.0) + (600.0 * (q_clamped / 100.0)), 4)
 
-def _calc_weighted_rank_metrics(ach_pct, qual_pct, wd_val, max_wd_val):
-    """Global Quality-Gated Weighted Index:
+def _calc_weighted_rank_metrics(ach_pct, qual_pct):
+    """Quality-Gated Count + Quality Rank Index:
     - Tier 1 (Gold): Quality >= 98% and Achievement >= 100%
     - Tier 2 (Standard): Quality >= 90%
     - Tier 3 (Review): Quality < 90%
-    Score (base 100): 40% Quality + 40% Count Achievement (capped at 130%) + 20% Working Days Attendance."""
+    Score (base 100): 50% Quality + 50% Count Achievement (capped at 130%)."""
     q = min(100.0, max(0.0, float(qual_pct)))
     a = max(0.0, float(ach_pct))
-    wd = max(0.0, float(wd_val))
-    m_wd = max(1.0, float(max_wd_val))
     tier = 1 if (q >= 98.0 and a >= 100.0) else (2 if q >= 90.0 else 3)
-    q_pts = q * 0.40
-    a_pts = min(a, 130.0) * 0.40
-    d_pts = min(100.0, (wd / m_wd) * 100.0) * 0.20
-    return tier, round(q_pts + a_pts + d_pts, 2)
+    q_pts = q * 0.50
+    a_pts = min(a, 130.0) * 0.50
+    return tier, round(q_pts + a_pts, 2)
 
 def normalize_expert_name(name):
     if pd.notna(name): name = re.sub(r'^\d+\s*-\s*', '', str(name).strip())
@@ -2831,9 +2828,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
             sc_g["Service Quality"] = sc_g["_qual_num_g"].apply(lambda v: f"{float(v):.1f}%")
             sc_g["Prospected Incentive"] = sc_g["_inc_num_g"].apply(_egp)
             
-            sc_g["_sort_wd"] = pd.to_numeric(sc_g["Working Days"], errors="coerce").fillna(0.0)
-            _max_wd_g = max(1.0, float(sc_g["_sort_wd"].max())) if not sc_g.empty else 1.0
-            _tm_g = sc_g.apply(lambda r: _calc_weighted_rank_metrics(r["_ach_num_g"], r["_qual_num_g"], r["_sort_wd"], _max_wd_g), axis=1)
+            _tm_g = sc_g.apply(lambda r: _calc_weighted_rank_metrics(r["_ach_num_g"], r["_qual_num_g"]), axis=1)
             sc_g["_tier_g"] = [x[0] for x in _tm_g]
             sc_g["_rscore_g"] = [x[1] for x in _tm_g]
             sc_g["_sort_cpd"] = pd.to_numeric(sc_g["Cases/Day"], errors="coerce").fillna(0.0)
@@ -2841,20 +2836,20 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
             sc_g["_sort_roster_ord"] = sc_g["Expert"].apply(lambda x: _official_rank_idx_g.get(str(x).strip().lower(), 999))
             if global_rank_mode == "classic":
                 sc_g.sort_values(
-                    by=["_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_wd", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
-                    ascending=[False, False, False, False, False, False, True, True],
+                    by=["_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
+                    ascending=[False, False, False, False, False, True, True],
                     kind="mergesort",
                     inplace=True,
                 )
             else:
                 sc_g.sort_values(
-                    by=["_tier_g", "_rscore_g", "_sort_wd", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
-                    ascending=[True, False, False, False, False, False, False, True, True],
+                    by=["_tier_g", "_rscore_g", "_ach_num_g", "_qual_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
+                    ascending=[True, False, False, False, False, False, True, True],
                     kind="mergesort",
                     inplace=True,
                 )
             sc_g.insert(0, "Rank", [str(i) for i in range(1, len(sc_g) + 1)])
-            sc_g.drop(columns=["_tier_g", "_rscore_g", "_sort_wd", "_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True, errors="ignore")
+            sc_g.drop(columns=["_tier_g", "_rscore_g", "_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True, errors="ignore")
             
             cols_order = ["Rank"] + [c for c in sc_g.columns if c != "Rank"]
             sc_g = sc_g[cols_order]
@@ -3265,9 +3260,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
 
         # ── DETERMINISTIC SMART RANKING SYSTEM ──
         if not sc.empty:
-            sc["_sort_wd"] = pd.to_numeric(sc["Working Days"], errors="coerce").fillna(0.0)
-            _max_wd_sc = max(1.0, float(sc["_sort_wd"].max()))
-            _tm_sc = sc.apply(lambda r: _calc_weighted_rank_metrics(r["_ach_num"], r["_qual_num"], r["_sort_wd"], _max_wd_sc), axis=1)
+            _tm_sc = sc.apply(lambda r: _calc_weighted_rank_metrics(r["_ach_num"], r["_qual_num"]), axis=1)
             sc["_tier"] = [x[0] for x in _tm_sc]
             sc["_rscore"] = [x[1] for x in _tm_sc]
             sc["Rank Score"] = sc["_rscore"].apply(lambda v: f"{float(v):.1f}")
@@ -3277,20 +3270,20 @@ if "👥 Team Performance & KPIs" in tabs_list:
             sc["_sort_roster_ord"] = sc["Expert"].apply(lambda x: _official_rank_idx.get(str(x).strip().lower(), 999))
             if global_rank_mode == "classic":
                 sc.sort_values(
-                    by=["_inc_num", "_qual_num", "_ach_num", "_sort_wd", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
-                    ascending=[False, False, False, False, False, False, True, True, True],
+                    by=["_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
+                    ascending=[False, False, False, False, False, True, True, True],
                     kind="mergesort",
                     inplace=True,
                 )
             else:
                 sc.sort_values(
-                    by=["_tier", "_rscore", "_sort_wd", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
-                    ascending=[True, False, False, False, False, False, False, True, True, True],
+                    by=["_tier", "_rscore", "_ach_num", "_qual_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
+                    ascending=[True, False, False, False, False, False, True, True, True],
                     kind="mergesort",
                     inplace=True,
                 )
             sc.insert(0, "Rank", [str(i) for i in range(1, len(sc) + 1)])
-            sc.drop(columns=["_tier", "_rscore", "_sort_wd", "_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True)
+            sc.drop(columns=["_tier", "_rscore", "_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True)
         else:
             sc["Rank Score"] = []
             sc.insert(0, "Rank", [])
@@ -3572,7 +3565,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
 
         st.markdown("### 📊 Expert Performance Scorecard Dashboard")
         if global_rank_mode != "classic":
-            st.caption("⚖️ **نظام الترتيب الموزون (Rank Score):** 40% الجودة + 40% تحقيق الكاونت + 20% الالتزام بأيام الدوام · مع بوابة الجودة (🏆 صدارة: جودة ≥98% وتحقيق ≥100% | ⭐ قياسية: جودة ≥90% | ⚠️ مراجعة: جودة <90%). الحافز المالي مستقل تماماً ولا يتأثر.")
+            st.caption("⚖️ **نظام الترتيب (Rank Score):** 50% الجودة + 50% تحقيق الكاونت · مع بوابة الجودة (🏆 صدارة: جودة ≥98% وتحقيق ≥100% | ⭐ قياسية: جودة ≥90% | ⚠️ مراجعة: جودة <90%). الحافز المالي مستقل تماماً ولا يتأثر.")
         st.info("🏆 **دليل الأوسمة (Awards):** &nbsp; ⚡ **صاروخ الاستجابة** (أقل AFR) &nbsp;|&nbsp; 🏎️ **أسرع إغلاق** (أقل TAT) &nbsp;|&nbsp; 🎯 **بطل الجودة** (أعلى Service Quality) &nbsp;|&nbsp; 🛡️ **درع الحماية** (أقل نسبة إرجاع Reopen).")
         st.markdown(f'<div class="scorecard-container">{html_table}</div>', unsafe_allow_html=True)
         st.divider()
@@ -3718,7 +3711,7 @@ if "✏️ Manual Overrides" in tabs_list:
             with c3:
                 _rm_opts = ["weighted", "classic"]
                 _rm_labels = {
-                    "weighted": "🌍 معيار عالمي موزون (40% جودة + 40% كاونت + 20% أيام دوام)",
+                    "weighted": "🌍 كاونت + جودة مع بوابة (50% جودة + 50% كاونت)",
                     "classic": "💰 كلاسيكي بالحافز (Incentive ثم الجودة ثم الكاونت)"
                 }
                 new_rank_mode = st.selectbox(
