@@ -546,6 +546,47 @@ h4 {{ font-size: 1.02rem !important; font-weight: 700 !important; color: var(--i
 .badge-supervisor {{ background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3); color:#f59e0b; }}
 .req-pending  {{ background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.35); border-radius:10px; padding:0.85rem 1.2rem; margin-bottom:0.8rem; color:var(--ink); font-size:0.9rem; }}
 .section-card {{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:1.5rem 1.8rem; margin-bottom:1.2rem; box-shadow: var(--shadow); }}
+.profile-card {{
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 1.35rem 1.2rem;
+    margin-bottom: 1.1rem;
+    box-shadow: var(--shadow);
+    text-align: center;
+}}
+.profile-img {{
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: top;
+    border: 3px solid var(--brand);
+    padding: 2px;
+    margin: 0 auto 0.75rem;
+    display: block;
+}}
+.profile-name {{ font-size: 1.12rem; font-weight: 800; color: var(--ink); margin-bottom: 0.2rem; }}
+.profile-role {{ font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 0.9rem; }}
+.profile-detail {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 0.42rem 0.2rem;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.84rem;
+    color: var(--ink-2);
+    text-align: left;
+}}
+.profile-detail b {{ color: var(--ink); font-weight: 700; word-break: break-word; text-align: right; }}
+.profile-bio {{
+    margin-top: 0.85rem;
+    padding-top: 0.65rem;
+    font-size: 0.84rem;
+    font-style: italic;
+    color: var(--muted);
+}}
 
 /* ── Dynamic Responsive Tables & Typography ── */
 html, body, .stApp, [class*="css"], button, input, select, textarea {{
@@ -688,6 +729,22 @@ def _calc_incentive(ach_pct, qual_pct):
     a_clamped = max(0.0, float(ach_pct))
     return round(min(2500.0 * (a_clamped / 100.0), 2500.0) + (600.0 * (q_clamped / 100.0)), 4)
 
+def _calc_weighted_rank_metrics(ach_pct, qual_pct, wd_val, max_wd_val):
+    """Global Quality-Gated Weighted Index:
+    - Tier 1 (Gold): Quality >= 98% and Achievement >= 100%
+    - Tier 2 (Standard): Quality >= 90%
+    - Tier 3 (Review): Quality < 90%
+    Score (base 100): 40% Quality + 40% Count Achievement (capped at 130%) + 20% Working Days Attendance."""
+    q = min(100.0, max(0.0, float(qual_pct)))
+    a = max(0.0, float(ach_pct))
+    wd = max(0.0, float(wd_val))
+    m_wd = max(1.0, float(max_wd_val))
+    tier = 1 if (q >= 98.0 and a >= 100.0) else (2 if q >= 90.0 else 3)
+    q_pts = q * 0.40
+    a_pts = min(a, 130.0) * 0.40
+    d_pts = min(100.0, (wd / m_wd) * 100.0) * 0.20
+    return tier, round(q_pts + a_pts + d_pts, 2)
+
 def normalize_expert_name(name):
     if pd.notna(name): name = re.sub(r'^\d+\s*-\s*', '', str(name).strip())
     n_lower = str(name).lower().strip()
@@ -809,9 +866,16 @@ def load_data_master():
                         else:
                             final_hash = hashlib.sha256(raw_pwd.encode()).hexdigest()
                         
+                        def _clean_text_field(v):
+                            if pd.isna(v): return ""
+                            s = format_sheet_date_val(v).strip()
+                            if not s or s.lower() in ("nan", "none"): return ""
+                            if s.startswith("data:image") or len(s) > 120: return ""
+                            return s
+
                         _f_val = str(row.iloc[5]).strip() if len(row) > 5 and pd.notna(row.iloc[5]) else ""
                         _g_val = str(row.iloc[6]).strip() if len(row) > 6 and pd.notna(row.iloc[6]) else ""
-                        _raw_photo = _f_val if (_f_val and _f_val.lower() not in ["nan", "none"]) else (_g_val if (_g_val.startswith("data:image") or "drive.google.com" in _g_val or "http" in _g_val) else "")
+                        _raw_photo = _f_val if (_f_val and _f_val.lower() not in ["nan", "none", "n/a"]) else (_g_val if (_g_val.startswith("data:image") or "drive.google.com" in _g_val) else "")
                         fetched_users[u_key] = {
                             "username": u_key,
                             "password_hash": final_hash,
@@ -819,7 +883,7 @@ def load_data_master():
                             "display_name": str(row.iloc[3]).strip(),
                             "agent_name": str(row.iloc[4]).strip() if str(row.iloc[4]).strip() not in ['','none','nan'] else None,
                             "photo": parse_drive_link(_raw_photo) if _raw_photo else "",
-                            "grad_year": format_sheet_date_val(row.iloc[6]) if len(row) > 6 and pd.notna(row.iloc[6]) else "",
+                            "grad_year": _clean_text_field(row.iloc[6]) if len(row) > 6 else "",
                             "join_cc": format_sheet_date_val(row.iloc[7]) if len(row) > 7 and pd.notna(row.iloc[7]) else "",
                             "join_team": format_sheet_date_val(row.iloc[8]) if len(row) > 8 and pd.notna(row.iloc[8]) else "",
                             "bio": str(row.iloc[9]).strip() if len(row) > 9 and pd.notna(row.iloc[9]) else "",
@@ -1801,6 +1865,7 @@ run_overrides = _load_store().get("overrides", {})
 global_settings = run_overrides.get("GLOBAL_SETTINGS", {})
 global_target = float(global_settings.get("GLOBAL_TARGET", 0))
 global_sla_afr = float(global_settings.get("SLA_AFR", 15.0))
+global_rank_mode = str(global_settings.get("RANK_MODE", "weighted"))
 
 def resolve_effective_target(d_start, d_end, overrides_store, fallback_global_target):
     """Resolves daily target across [d_start, d_end] using saved period targets if present,
@@ -2766,17 +2831,30 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
             sc_g["Service Quality"] = sc_g["_qual_num_g"].apply(lambda v: f"{float(v):.1f}%")
             sc_g["Prospected Incentive"] = sc_g["_inc_num_g"].apply(_egp)
             
+            sc_g["_sort_wd"] = pd.to_numeric(sc_g["Working Days"], errors="coerce").fillna(0.0)
+            _max_wd_g = max(1.0, float(sc_g["_sort_wd"].max())) if not sc_g.empty else 1.0
+            _tm_g = sc_g.apply(lambda r: _calc_weighted_rank_metrics(r["_ach_num_g"], r["_qual_num_g"], r["_sort_wd"], _max_wd_g), axis=1)
+            sc_g["_tier_g"] = [x[0] for x in _tm_g]
+            sc_g["_rscore_g"] = [x[1] for x in _tm_g]
             sc_g["_sort_cpd"] = pd.to_numeric(sc_g["Cases/Day"], errors="coerce").fillna(0.0)
             sc_g["_sort_tix"] = pd.to_numeric(sc_g["Tickets Count"], errors="coerce").fillna(0).astype(int)
             sc_g["_sort_roster_ord"] = sc_g["Expert"].apply(lambda x: _official_rank_idx_g.get(str(x).strip().lower(), 999))
-            sc_g.sort_values(
-                by=["_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
-                ascending=[False, False, False, False, False, True, True],
-                kind="mergesort",
-                inplace=True,
-            )
+            if global_rank_mode == "classic":
+                sc_g.sort_values(
+                    by=["_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_wd", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
+                    ascending=[False, False, False, False, False, False, True, True],
+                    kind="mergesort",
+                    inplace=True,
+                )
+            else:
+                sc_g.sort_values(
+                    by=["_tier_g", "_rscore_g", "_sort_wd", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Expert"],
+                    ascending=[True, False, False, False, False, False, False, True, True],
+                    kind="mergesort",
+                    inplace=True,
+                )
             sc_g.insert(0, "Rank", [str(i) for i in range(1, len(sc_g) + 1)])
-            sc_g.drop(columns=["_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True, errors="ignore")
+            sc_g.drop(columns=["_tier_g", "_rscore_g", "_sort_wd", "_inc_num_g", "_qual_num_g", "_ach_num_g", "_sort_cpd", "_sort_tix", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True, errors="ignore")
             
             cols_order = ["Rank"] + [c for c in sc_g.columns if c != "Rank"]
             sc_g = sc_g[cols_order]
@@ -3186,25 +3264,36 @@ if "👥 Team Performance & KPIs" in tabs_list:
         sc["Prospected Incentive"] = sc["_inc_num"].apply(_egp)
 
         # ── DETERMINISTIC SMART RANKING SYSTEM ──
-        # Priority:
-        # 1) Prospected Incentive (_inc_num) descending (Full 3,100 EGP = 600 Quality [100%] + 2,500 Count [>=100%])
-        # 2) Service Quality (_qual_num) descending
-        # 3) Count Achievement (_ach_num) descending (Among 100% Quality & >=100% Achievement, highest % Achievement wins!)
-        # 4) Cases/Day, Tickets Count descending, AFR ascending, deterministic roster tie-breaker
         if not sc.empty:
+            sc["_sort_wd"] = pd.to_numeric(sc["Working Days"], errors="coerce").fillna(0.0)
+            _max_wd_sc = max(1.0, float(sc["_sort_wd"].max()))
+            _tm_sc = sc.apply(lambda r: _calc_weighted_rank_metrics(r["_ach_num"], r["_qual_num"], r["_sort_wd"], _max_wd_sc), axis=1)
+            sc["_tier"] = [x[0] for x in _tm_sc]
+            sc["_rscore"] = [x[1] for x in _tm_sc]
+            sc["Rank Score"] = sc["_rscore"].apply(lambda v: f"{float(v):.1f}")
             sc["_sort_cpd"] = pd.to_numeric(sc["Cases/Day"], errors="coerce").fillna(0.0)
             sc["_sort_tix"] = pd.to_numeric(sc["Tickets Count"], errors="coerce").fillna(0).astype(int)
             sc["_sort_afr"] = pd.to_numeric(sc["_AFR_val"], errors="coerce").fillna(999999.0)
             sc["_sort_roster_ord"] = sc["Expert"].apply(lambda x: _official_rank_idx.get(str(x).strip().lower(), 999))
-            sc.sort_values(
-                by=["_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
-                ascending=[False, False, False, False, False, True, True, True],
-                kind="mergesort",
-                inplace=True,
-            )
+            if global_rank_mode == "classic":
+                sc.sort_values(
+                    by=["_inc_num", "_qual_num", "_ach_num", "_sort_wd", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
+                    ascending=[False, False, False, False, False, False, True, True, True],
+                    kind="mergesort",
+                    inplace=True,
+                )
+            else:
+                sc.sort_values(
+                    by=["_tier", "_rscore", "_sort_wd", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Expert"],
+                    ascending=[True, False, False, False, False, False, False, True, True, True],
+                    kind="mergesort",
+                    inplace=True,
+                )
             sc.insert(0, "Rank", [str(i) for i in range(1, len(sc) + 1)])
-            sc.drop(columns=["_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True)
-        else: sc.insert(0, "Rank", [])
+            sc.drop(columns=["_tier", "_rscore", "_sort_wd", "_inc_num", "_qual_num", "_ach_num", "_sort_cpd", "_sort_tix", "_sort_afr", "_sort_roster_ord", "Qty Bonus", "Qual Bonus"], inplace=True)
+        else:
+            sc["Rank Score"] = []
+            sc.insert(0, "Rank", [])
             
         cols_sc = ["Rank"] + [col for col in sc.columns if col != "Rank"]
         sc = sc[cols_sc]
@@ -3274,8 +3363,9 @@ if "👥 Team Performance & KPIs" in tabs_list:
         st.divider()
 
         team_wd = round(pd.to_numeric(sc["Working Days"], errors='coerce').mean(), 1) if not sc.empty else 0
+        team_rscore = f"{pd.to_numeric(sc['Rank Score'], errors='coerce').mean():.1f}" if not sc.empty and "Rank Score" in sc.columns else "-"
         team_row = {
-            "Expert": "🏆 Team AVG", "Rank": "-", "Working Days": team_wd,
+            "Expert": "🏆 Team AVG", "Rank": "-", "Rank Score": team_rscore, "Working Days": team_wd,
             "Tickets Count": round(pd.to_numeric(sc["Tickets Count"], errors='coerce').mean(), 1) if not sc.empty else 0,
             "Emails Count": round(pd.to_numeric(sc["Emails Count"], errors='coerce').mean(), 1) if not sc.empty else 0,
             "Reopen Rate": round(pd.to_numeric(sc["Reopen Rate"], errors='coerce').mean(), 1) if not sc.empty else 0.0,
@@ -3428,7 +3518,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
                 
             return styles
 
-        display_df = display_df[["Expert", "Awards", "Rank", "Working Days", "Tickets Count", "Emails Count", "Reopen Rate", "JHAH Requests", "Support Requests", "Cases/Day", "Bonus Score", "% Achievement from Target", "AFR", "Service Time", "Service Quality", "Prospected Incentive"]]
+        display_df = display_df[["Expert", "Awards", "Rank", "Rank Score", "Working Days", "Tickets Count", "Emails Count", "Reopen Rate", "JHAH Requests", "Support Requests", "Cases/Day", "Bonus Score", "% Achievement from Target", "AFR", "Service Time", "Service Quality", "Prospected Incentive"]]
         
         try: 
             html_table = display_df.style.apply(style_performers, axis=1).set_properties(**{'text-align': 'center'}).set_properties(subset=['Expert'], **{'font-weight': '900', 'color': '#0f172a'}).hide(axis="index").to_html()
@@ -3481,6 +3571,8 @@ if "👥 Team Performance & KPIs" in tabs_list:
             st.write("")
 
         st.markdown("### 📊 Expert Performance Scorecard Dashboard")
+        if global_rank_mode != "classic":
+            st.caption("⚖️ **نظام الترتيب الموزون (Rank Score):** 40% الجودة + 40% تحقيق الكاونت + 20% الالتزام بأيام الدوام · مع بوابة الجودة (🏆 صدارة: جودة ≥98% وتحقيق ≥100% | ⭐ قياسية: جودة ≥90% | ⚠️ مراجعة: جودة <90%). الحافز المالي مستقل تماماً ولا يتأثر.")
         st.info("🏆 **دليل الأوسمة (Awards):** &nbsp; ⚡ **صاروخ الاستجابة** (أقل AFR) &nbsp;|&nbsp; 🏎️ **أسرع إغلاق** (أقل TAT) &nbsp;|&nbsp; 🎯 **بطل الجودة** (أعلى Service Quality) &nbsp;|&nbsp; 🛡️ **درع الحماية** (أقل نسبة إرجاع Reopen).")
         st.markdown(f'<div class="scorecard-container">{html_table}</div>', unsafe_allow_html=True)
         st.divider()
@@ -3620,13 +3712,26 @@ if "✏️ Manual Overrides" in tabs_list:
     with tabs[tabs_list.index("✏️ Manual Overrides")]:
         st.markdown("### 🎯 Global Targets & SLAs")
         with st.form("global_target_form"):
-            c1, c2 = st.columns(2)
+            c1, c2, c3 = st.columns([1, 1, 1.6])
             with c1: new_target = st.number_input("Daily Target (Cases/Day)", value=int(global_target), step=1, min_value=0)
             with c2: new_sla = st.number_input("SLA Target for AFR (Minutes)", value=float(global_sla_afr), step=1.0, min_value=1.0)
+            with c3:
+                _rm_opts = ["weighted", "classic"]
+                _rm_labels = {
+                    "weighted": "🌍 معيار عالمي موزون (40% جودة + 40% كاونت + 20% أيام دوام)",
+                    "classic": "💰 كلاسيكي بالحافز (Incentive ثم الجودة ثم الكاونت)"
+                }
+                new_rank_mode = st.selectbox(
+                    "Ranking System Mode",
+                    _rm_opts,
+                    index=0 if global_rank_mode != "classic" else 1,
+                    format_func=lambda k: _rm_labels[k]
+                )
             if st.form_submit_button("💾 Save Global Parameters", use_container_width=True):
                 if "GLOBAL_SETTINGS" not in overrides(): overrides()["GLOBAL_SETTINGS"] = {}
                 overrides()["GLOBAL_SETTINGS"]["GLOBAL_TARGET"] = new_target
                 overrides()["GLOBAL_SETTINGS"]["SLA_AFR"] = new_sla
+                overrides()["GLOBAL_SETTINGS"]["RANK_MODE"] = new_rank_mode
                 _save_store(); st.success("✅ Saved Successfully!"); st.rerun()
 
         st.divider()
@@ -3710,11 +3815,17 @@ if "🧑‍🤝‍🧑 Team Profiles" in tabs_list:
             safe_uid = html.escape(str(uid))
             safe_role_lbl = html.escape(str(member.get('role', 'expert')).upper())
             safe_agent_lbl = html.escape(str(member.get('agent_name') or member.get('display_name') or '–'))
-            safe_grad = html.escape(format_sheet_date_val(member.get('grad_year')) or 'N/A')
-            safe_jc = html.escape(format_sheet_date_val(member.get('join_cc')) or 'N/A')
-            safe_jt = html.escape(format_sheet_date_val(member.get('join_team')) or 'N/A')
-            safe_email = html.escape(str(member.get('personal_email') or 'N/A'))
-            safe_bio = html.escape(str(member.get('bio') or 'لا توجد نبذة شخصية.'))
+            def _safe_short_field(val, fallback, max_len=90):
+                s = format_sheet_date_val(val).strip()
+                if not s or s.lower() in ("nan", "none") or s.startswith("data:image") or len(s) > max_len:
+                    return fallback
+                return html.escape(s)
+
+            safe_grad = _safe_short_field(member.get('grad_year'), 'N/A', 40)
+            safe_jc = _safe_short_field(member.get('join_cc'), 'N/A', 40)
+            safe_jt = _safe_short_field(member.get('join_team'), 'N/A', 40)
+            safe_email = _safe_short_field(member.get('personal_email'), 'N/A', 120)
+            safe_bio = _safe_short_field(member.get('bio'), 'لا توجد نبذة شخصية.', 180)
             safe_photo = html.escape(str(photo_url))
             card_html = f"""
             <div class="profile-card">
