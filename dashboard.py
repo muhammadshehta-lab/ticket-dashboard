@@ -2111,6 +2111,142 @@ def get_period_adjustments(d_start, d_end):
     return adjs
 
 
+
+def _compute_top_performers_snapshot(df_all_tickets, df_q_all, df_b_all, roster_df, out_req_df, overrides_store, d_start, d_end, target_val):
+    """Returns (latest_top_expert_dict_or_None, top3_list_of_dicts)."""
+    if df_all_tickets is None or df_all_tickets.empty or "Date Only" not in df_all_tickets.columns:
+        return None, []
+
+    df_win = df_all_tickets[(df_all_tickets["Date Only"] >= d_start) & (df_all_tickets["Date Only"] <= d_end)].copy()
+    if df_win.empty:
+        return None, []
+
+    # 1) Latest working day top performer in the selected range
+    latest_top = None
+    latest_day = df_win["Date Only"].dropna().max()
+    if pd.notna(latest_day):
+        df_day = df_win[(df_win["Date Only"] == latest_day) & (df_win["Assigned By"].isin(OFFICIAL_EXPERTS))].copy()
+        if not df_day.empty:
+            q_day_err = set()
+            if df_q_all is not None and not df_q_all.empty and "Date" in df_q_all.columns and "Expert Name" in df_q_all.columns:
+                q_p = parse_sheet_dates(df_q_all["Date"]).dt.date
+                q_day_err = set(
+                    df_q_all[q_p == latest_day]["Expert Name"]
+                    .dropna()
+                    .apply(normalize_expert_name)
+                    .tolist()
+                )
+            d_grp = df_day.groupby("Assigned By").agg(
+                Tickets=("Request ID", "count"),
+                AFR=("Response Take (min)", "mean")
+            ).reset_index()
+            d_grp["Zero_Err"] = d_grp["Assigned By"].apply(lambda x: 1 if x not in q_day_err else 0)
+            d_grp["AFR_fill"] = d_grp["AFR"].fillna(999999.0)
+            d_grp = d_grp.sort_values(
+                by=["Zero_Err", "Tickets", "AFR_fill", "Assigned By"],
+                ascending=[False, False, True, True],
+                kind="mergesort"
+            )
+            best_d = d_grp.iloc[0]
+            latest_top = {
+                "day": str(latest_day),
+                "expert": str(best_d["Assigned By"]),
+                "tickets": int(best_d["Tickets"]),
+                "afr": fmt_m(best_d["AFR"]),
+                "zero_err": bool(best_d["Zero_Err"] == 1),
+            }
+
+    # 2) Period Top 3 using the exact same Count + Quality + Quality Gate formula
+    rost_cnt = get_roster_stats(roster_df, d_start, d_end)
+    adjs_p = get_period_adjustments(d_start, d_end)
+
+    q_ded_map = {}
+    if df_q_all is not None and not df_q_all.empty and "Date" in df_q_all.columns and "Severity" in df_q_all.columns and "Expert Name" in df_q_all.columns:
+        q_f = df_q_all.copy()
+        q_f["_pd"] = parse_sheet_dates(q_f["Date"]).dt.date
+        q_f = q_f[(q_f["_pd"] >= d_start) & (q_f["_pd"] <= d_end)]
+        def _sd(sev):
+            s = str(sev).strip().lower()
+            if s == "critical": return 5.0
+            elif s == "major": return 2.0
+            elif s == "medium": return 1.0
+            elif s == "minor": return 0.5
+            return 0.0
+        q_f["_ded"] = q_f["Severity"].apply(_sd)
+        q_f["_ne"] = q_f["Expert Name"].apply(normalize_expert_name).str.lower()
+        q_ded_map = q_f.groupby("_ne")["_ded"].sum().to_dict()
+
+    b_qty_map, b_qual_map = {}, {}
+    if df_b_all is not None and not df_b_all.empty and "Date" in df_b_all.columns:
+        b_f = df_b_all.copy()
+        b_f["_pd"] = parse_sheet_dates(b_f["Date"]).dt.date
+        b_f = b_f[(b_f["_pd"] >= d_start) & (b_f["_pd"] <= d_end)]
+        b_c = "Bonus Score" if "Bonus Score" in b_f.columns else ("Bouns Score" if "Bouns Score" in b_f.columns else None)
+        if b_c and not b_f.empty:
+            b_f["_bv"] = pd.to_numeric(b_f[b_c], errors="coerce").fillna(0.0)
+            b_f["_ne"] = b_f["Agent_Name"].astype(str).apply(normalize_expert_name).str.lower()
+            b_cat = b_f["Bonus Category"] if "Bonus Category" in b_f.columns else pd.Series("Quantity", index=b_f.index)
+            is_q = b_cat.astype(str).str.lower().str.contains("quality|جودة|كواليت", na=False)
+            b_qty_map = b_f[~is_q].groupby("_ne")["_bv"].sum().to_dict()
+            b_qual_map = b_f[is_q].groupby("_ne")["_bv"].sum().to_dict()
+
+    out_map = {}
+    if out_req_df is not None and not out_req_df.empty:
+        dc = next((c for c in out_req_df.columns if "date" in c.lower() or "تاريخ" in c or "time" in c.lower() or "يوم" in c), None)
+        ec = next((c for c in out_req_df.columns if "expert" in c.lower() or "agent" in c.lower() or "اسم" in c), None)
+        if dc and ec:
+            of = out_req_df.copy()
+            of["_pd"] = parse_sheet_dates(of[dc]).dt.date
+            of = of[(of["_pd"] >= d_start) & (of["_pd"] <= d_end)]
+            if not of.empty:
+                of["_ne"] = of[ec].fillna("").astype(str).apply(normalize_expert_name).str.lower()
+                out_map = of.groupby("_ne").size().to_dict()
+
+    tix_win = df_win[df_win["Assigned By"].isin(OFFICIAL_EXPERTS)]
+    tix_cnt_map = tix_win.groupby("Assigned By")["Request ID"].count().to_dict()
+
+    rows = []
+    for idx_e, exp in enumerate(OFFICIAL_EXPERTS):
+        el = exp.lower()
+        wd = int(rost_cnt.get(exp, {}).get("wd", 0))
+        tix = int(tix_cnt_map.get(exp, 0)) + int(adjs_p.get(exp, 0))
+        extra_c = int(out_map.get(el, 0))
+        tot_c = tix + extra_c
+        if wd <= 0 and tot_c <= 0:
+            continue
+        cpd = round(tot_c / max(1, wd), 1)
+        rows.append({"expert": exp, "idx_e": idx_e, "wd": wd, "tickets": tix, "cpd": cpd})
+
+    if not rows:
+        return latest_top, []
+
+    mean_cpd = float(np.mean([r["cpd"] for r in rows])) if rows else 0.0
+    eff_t = float(target_val) if (target_val and float(target_val) > 0) else mean_cpd
+
+    scored = []
+    for r in rows:
+        exp = r["expert"]
+        el = exp.lower()
+        base_ach = (r["cpd"] / eff_t * 100.0) if eff_t > 0 else 0.0
+        ach = round(max(0.0, base_ach + float(b_qty_map.get(el, 0.0))), 1)
+        qual = round(min(100.0, max(0.0, 100.0 - float(q_ded_map.get(el, 0.0)) + float(b_qual_map.get(el, 0.0)))), 1)
+        tier, rscore = _calc_weighted_rank_metrics(ach, qual)
+        scored.append({
+            "expert": exp,
+            "tier": tier,
+            "rscore": rscore,
+            "ach": ach,
+            "qual": qual,
+            "cpd": r["cpd"],
+            "tickets": r["tickets"],
+            "idx_e": r["idx_e"],
+        })
+
+    scored.sort(
+        key=lambda x: (x["tier"], -x["rscore"], -x["ach"], -x["qual"], -x["cpd"], -x["tickets"], x["idx_e"], x["expert"])
+    )
+    return latest_top, scored[:3]
+
 caption_text = f"{d_from} ({DAYS_AR.get(pd.to_datetime(d_from).day_name(), '')})" if d_from == d_to else f"{d_from}  →  {d_to}"
 shift_badge = quick_shift if "quick_shift" in locals() else "All Day (24h)"
 st.markdown(f"""
@@ -2136,6 +2272,110 @@ if is_admin() and st.checkbox("🔍 كشف الطلبات غير المعروف�
 tabs_list = ["📈 Operational Insights"]
 if is_admin(): tabs_list.extend(["🏪 Stores Analysis", "🔮 Workload Forecast", "👥 Team Performance & KPIs", "✏️ Manual Overrides", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison", "✉️ Motivation & Daily Emails"])
 elif st.session_state.role == "expert": tabs_list.extend(["🏪 Stores Analysis", "👥 Team Performance & KPIs", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison"])
+
+
+_latest_mvp_snap, _top3_snap = _compute_top_performers_snapshot(
+    df_raw,
+    df_quality,
+    df_bonus_raw if "df_bonus_raw" in globals() else pd.DataFrame(),
+    df_roster,
+    df_out_req,
+    run_overrides,
+    d_from,
+    d_to,
+    effective_target,
+)
+
+if "top_perf_popup_mode" not in st.session_state:
+    st.session_state.top_perf_popup_mode = "latest"
+if "top_perf_popup_shown_key" not in st.session_state:
+    st.session_state.top_perf_popup_shown_key = ""
+if "top_perf_popup_open_now" not in st.session_state:
+    st.session_state.top_perf_popup_open_now = False
+
+_popup_period_sig = f"{me()}|{d_from}|{d_to}"
+if (_latest_mvp_snap or _top3_snap) and st.session_state.top_perf_popup_shown_key != _popup_period_sig:
+    st.session_state.top_perf_popup_shown_key = _popup_period_sig
+    st.session_state.top_perf_popup_open_now = True
+
+if hasattr(st, "dialog") and st.session_state.top_perf_popup_open_now and (_latest_mvp_snap or _top3_snap):
+    @st.dialog("🌟 spotlight الأداء المتميز")
+    def _show_top_performers_dialog():
+        _sel_mode = st.radio(
+            "اختر العرض",
+            ["latest", "top3"],
+            index=0 if st.session_state.top_perf_popup_mode == "latest" else 1,
+            format_func=lambda m: "⚡ آخر زميل بأعلى أداء" if m == "latest" else "🏆 أصحاب أعلى أداء (Top 3)",
+            horizontal=True,
+            key="dlg_perf_mode_radio"
+        )
+        st.session_state.top_perf_popup_mode = _sel_mode
+
+        if _sel_mode == "latest" and _latest_mvp_snap:
+            _lnm = _latest_mvp_snap["expert"]
+            _lph = _get_expert_photo(_lnm)
+            _lfb = "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+            _can_see_l = is_admin() or (_lnm == my_agent_name())
+            _l_metrics = (
+                f'<div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px;">'
+                f'<span style="background:var(--surface-2); padding:5px 12px; border-radius:999px; font-size:0.82rem; font-weight:800;">🎫 {_latest_mvp_snap["tickets"]} تيكت</span>'
+                f'<span style="background:rgba(16,185,129,0.14); color:#10b981; padding:5px 12px; border-radius:999px; font-size:0.82rem; font-weight:800;">⏱️ AFR {_latest_mvp_snap["afr"]}</span>'
+                f'<span style="background:rgba(37,99,235,0.14); color:#2563eb; padding:5px 12px; border-radius:999px; font-size:0.82rem; font-weight:800;">{"✅ 100% جودة" if _latest_mvp_snap["zero_err"] else "⭐ أعلى إنتاجية"}</span>'
+                f'</div>'
+            ) if _can_see_l else (
+                f'<div style="margin-top:10px;"><span style="background:rgba(245,158,11,0.16); color:#d97706; padding:5px 14px; border-radius:999px; font-size:0.82rem; font-weight:800;">🏆 نجم آخر يوم عمل</span></div>'
+            )
+            st.markdown(f"""
+            <div style="text-align:center; padding:10px 6px 4px;">
+                <div style="font-size:0.82rem; font-weight:700; color:var(--muted); margin-bottom:8px;">📅 آخر يوم عمل مسجل: <b>{html.escape(_latest_mvp_snap["day"])}</b></div>
+                <img src="{html.escape(_lph)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{_lfb}'" style="width:104px; height:104px; border-radius:50%; object-fit:cover; object-position:top; border:4px solid #f59e0b; padding:2px; margin:0 auto 10px; display:block;">
+                <div style="font-size:1.3rem; font-weight:900; color:var(--ink);">{html.escape(_lnm)}</div>
+                <div style="font-size:0.86rem; color:var(--muted); margin-top:3px;">👏 تحية وتقدير على أعلى أداء في آخر يوم عمل</div>
+                {_l_metrics}
+            </div>
+            """, unsafe_allow_html=True)
+        elif _top3_snap:
+            _medals = ["🥇", "🥈", "🥉"]
+            for _i, _item in enumerate(_top3_snap):
+                _enm = _item["expert"]
+                _eph = _get_expert_photo(_enm)
+                _efb = "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+                _can_see_t = is_admin() or (_enm == my_agent_name())
+                _t_sub = (
+                    f'Score <b>{_item["rscore"]:.1f}</b> · جودة <b>{_item["qual"]:.1f}%</b> · تحقيق <b>{_item["ach"]:.1f}%</b>'
+                    if _can_see_t else "أداء متميز في الجودة والإنتاجية"
+                )
+                st.markdown(f"""
+                <div style="display:flex; align-items:center; gap:12px; background:var(--surface-2); border:1px solid var(--line); border-radius:14px; padding:10px 14px; margin-bottom:8px;">
+                    <div style="font-size:1.35rem;">{_medals[_i]}</div>
+                    <img src="{html.escape(_eph)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='{_efb}'" style="width:48px; height:48px; border-radius:50%; object-fit:cover; object-position:top; border:2px solid #2563eb;">
+                    <div style="flex:1; min-width:0;">
+                        <div style="font-size:0.98rem; font-weight:800; color:var(--ink);">{html.escape(_enm)}</div>
+                        <div style="font-size:0.78rem; color:var(--muted);">{_t_sub}</div>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+        st.write("")
+        if st.button("تمام، إغلاق", use_container_width=True, key="btn_close_perf_dlg"):
+            st.session_state.top_perf_popup_open_now = False
+            st.rerun()
+
+    _show_top_performers_dialog()
+
+
+if (_latest_mvp_snap or _top3_snap):
+    _qb1, _qb2, _ = st.columns([1.4, 1.4, 4])
+    with _qb1:
+        if st.button("⚡ آخر زميل بأعلى أداء", key="btn_reopen_latest_mvp", use_container_width=True):
+            st.session_state.top_perf_popup_mode = "latest"
+            st.session_state.top_perf_popup_open_now = True
+            st.rerun()
+    with _qb2:
+        if st.button("🏆 أصحاب أعلى أداء (Top 3)", key="btn_reopen_top3_mvp", use_container_width=True):
+            st.session_state.top_perf_popup_mode = "top3"
+            st.session_state.top_perf_popup_open_now = True
+            st.rerun()
 
 tabs = st.tabs(tabs_list)
 
@@ -3565,7 +3805,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
 
         st.markdown("### 📊 Expert Performance Scorecard Dashboard")
         if global_rank_mode != "classic":
-            st.caption("⚖️ **نظام الترتيب (Rank Score):** 50% الجودة + 50% تحقيق الكاونت · مع بوابة الجودة (🏆 صدارة: جودة ≥98% وتحقيق ≥100% | ⭐ قياسية: جودة ≥90% | ⚠️ مراجعة: جودة <90%). الحافز المالي مستقل تماماً ولا يتأثر.")
+            st.caption("🎯 **نظام الترتيب (أفضل جودة بأكبر عدد حالات):** 50% الجودة + 50% تحقيق الكاونت · مع بوابة الجودة (🏆 صدارة: جودة ≥98% وتحقيق ≥100% | ⭐ قياسية: جودة ≥90% | ⚠️ مراجعة: جودة <90%). الحافز المالي (2,500 كاونت + 600 جودة) مستقل ولا يتأثر.")
         st.info("🏆 **دليل الأوسمة (Awards):** &nbsp; ⚡ **صاروخ الاستجابة** (أقل AFR) &nbsp;|&nbsp; 🏎️ **أسرع إغلاق** (أقل TAT) &nbsp;|&nbsp; 🎯 **بطل الجودة** (أعلى Service Quality) &nbsp;|&nbsp; 🛡️ **درع الحماية** (أقل نسبة إرجاع Reopen).")
         st.markdown(f'<div class="scorecard-container">{html_table}</div>', unsafe_allow_html=True)
         st.divider()
