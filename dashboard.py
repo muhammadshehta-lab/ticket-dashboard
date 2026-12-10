@@ -752,13 +752,11 @@ def normalize_expert_name(name):
 
 def time_to_minutes(s):
     if pd.isna(s) or str(s).strip() in ["", "nan", "none"]: return np.nan
-    # If the value comes as a float from unformatted Google Sheets (fraction of a day)
     try:
         val = float(s)
-        return val * 1440.0 # 24 hours * 60 minutes
+        return val * 1440.0
     except ValueError:
         pass
-    # Fallback for string format "h:mm:ss"
     try: 
         p = str(s).strip().split(":")
         return int(p[0]) * 60 + int(p[1])
@@ -839,7 +837,6 @@ def load_data_master():
             title = ws.title.strip()
             t_lower = title.lower()
             
-            # 🛑 Skip Archive 2025 to prevent lag (Lazy Loading takes care of this later)
             if t_lower.startswith("archive 2025"):
                 continue
                 
@@ -857,7 +854,6 @@ def load_data_master():
                         u_key = str(row.iloc[0]).strip().lower()
 
                         raw_pwd = str(row.iloc[1]).strip()
-                        # If it looks like a SHA256 hash (64 hex chars), use it directly. Otherwise, hash it (legacy support).
                         if len(raw_pwd) == 64 and all(c in '0123456789abcdefABCDEF' for c in raw_pwd):
                             final_hash = raw_pwd.lower()
                         else:
@@ -888,7 +884,7 @@ def load_data_master():
                         }
                 continue
                 
-            if not TICKET_TAB.match(title): continue # 🛑 Skip any unknown tab
+            if not TICKET_TAB.match(title): continue
             
             dft = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]])
             mp = {}; seen = set()
@@ -924,7 +920,6 @@ def load_data_master():
         df["Assigned By"]  = df["Assigned By"].fillna("Unassigned").astype(str).str.strip().apply(normalize_expert_name)
         df["Store ID"]     = df["Store ID"].fillna("Unknown").astype(str).str.strip()
         
-        # If dates come as unformatted serial numbers from Google Sheets
         nums = pd.to_numeric(df["Request Date"], errors='coerce')
         dates_from_nums = pd.to_datetime(nums, unit="D", origin="1899-12-30")
         dates_from_strs = pd.to_datetime(df["Request Date"], errors='coerce')
@@ -1013,8 +1008,6 @@ def load_archive_2025():
 
 # ══════════════════════════════════════════════════════════════════════════════════
 #  AUTO-SYNC: monthly attendance file  →  'Working Days' tab   (replaces the manual copy/paste)
-#  Call-center month = 11th → 10th. The file is named after the month in which the period ENDS,
-#  e.g. «حضور ديسمبر 2026» = 11-Nov-2026 → 10-Dec-2026.
 # ══════════════════════════════════════════════════════════════════════════════════
 import datetime as _dt
 
@@ -1047,11 +1040,9 @@ def _hdr_date(h):
     try: return _dt.datetime.strptime(f"{m.group(1)} {m.group(2)} {m.group(3)}", "%d %B %Y").date()
     except ValueError: return None
 
-def _fmt_hdr(d): return f"{d:%A} {d.day}-{d:%B}-{d.year}"          # e.g. "Wednesday 2-December-2026"
+def _fmt_hdr(d): return f"{d:%A} {d.day}-{d:%B}-{d.year}"
 
 def _sync_working_days(client, today):
-    """Pure logic (testable). Works like a VLOOKUP: every row in 'Working Days' (our team) looks up its ID in the attendance file.
-    No rows are ever added. Returns (ok, message, changed_cells)."""
     files = []
     for f in client.list_spreadsheet_files():
         title = f.get("name") or f.get("title") or ""
@@ -1138,7 +1129,6 @@ def _sync_working_days(client, today):
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def auto_sync_working_days():
-    """Runs at most once a day (and again when an admin presses 'Refresh Master Tables')."""
     try:
         scopes = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive"]
         creds = Credentials.from_service_account_info(json.loads(st.secrets["gspread"]["credentials"]), scopes=scopes)
@@ -1152,9 +1142,6 @@ _sync_status = auto_sync_working_days()
 
 df_raw, df_roster, df_out_req, df_quality, df_bonus_raw, df_achievements, fetched_users = load_data_master()
 
-# ==========================================
-# FAILSAFE: Initialize core dataframes globally to prevent NameError
-# ==========================================
 df = pd.DataFrame()
 df_prev_all = pd.DataFrame()
 
@@ -2289,8 +2276,8 @@ with tabs[0]:
     
     prev_ok_pct = (prev_ok / prev_total * 100) if prev_total > 0 else 0
     prev_issue_pct = (prev_issue / prev_total * 100) if prev_total > 0 else 0
-    prev_stores_count = dfm_prev[dfm_prev["Store ID"] != "Unknown"]["Store ID"].nunique() if not dfm_prev.empty else 0
-    prev_status_actions_sum = int(dfm_prev["Status Count"].sum()) if not dfm_prev.empty else 0
+    prev_stores_count = dfm_prev[dfm_prev["Store ID"] != "Unknown"]["Store ID"].nunique() if not df_prev.empty else 0
+    prev_status_actions_sum = int(dfm_prev["Status Count"].sum()) if not df_prev.empty else 0
     prev_avg_per_day = (prev_total + prev_global_jhah + prev_global_support) / delta_days if delta_days > 0 else 0
 
     chg_total = calc_change(total, prev_total)
@@ -2304,7 +2291,7 @@ with tabs[0]:
     
     reopened_count = dfm["Is Reopen"].sum() if "Is Reopen" in dfm.columns else 0
     reopen_pct = (reopened_count / total * 100) if total > 0 else 0
-    prev_reopened_count = dfm_prev["Is Reopen"].sum() if "Is Reopen" in dfm_prev.columns else 0
+    prev_reopened_count = dfm_prev["Is Reopen"].sum() if "Is Reopen" in df_prev.columns else 0
     prev_reopen_pct = (prev_reopened_count / prev_total * 100) if prev_total > 0 else 0
     chg_reopen = reopen_pct - prev_reopen_pct
 
@@ -3366,23 +3353,54 @@ if "👥 Team Performance & KPIs" in tabs_list:
             else:
                 in15 = pd.Series(dtype=float)
 
-            resp = sc["Expert"].map(in15).fillna(0.0)
+            resp_rate = sc["Expert"].map(in15).fillna(0.0)
+            resp_pct = resp_rate * 100.0
+            esc_pct = esc_ratio * 100.0
 
-            parts = pd.DataFrame({
-                "Quality /35": (35.0 - (100.0 - qual)).clip(0.0, 35.0),
-                "Count /30": ach.clip(0.0, 100.0) * 0.30,
-                "Bonus /10": (((ach - 100.0).clip(0.0, 100.0) * 0.10)).where(qual >= 98.0, 0.0),
-                "Response /20": (resp / max(float(resp.max()), 1e-9)) * 20.0,
-                "Escalation /15": (esc_ratio / max(float(esc_ratio.max()), 1e-9)) * 15.0,
+            q_pts = (35.0 - (100.0 - qual)).clip(0.0, 35.0)
+            c_pts = ach.clip(0.0, 100.0) * 0.30
+            b_pts = (((ach - 100.0) / 5.0).clip(0.0, 10.0)).where(qual >= 98.0, 0.0)
+            r_pts = (resp_rate / max(float(resp_rate.max()), 1e-9)) * 20.0
+            e_pts = (esc_ratio / max(float(esc_ratio.max()), 1e-9)) * 15.0
+
+            num_parts = pd.DataFrame({
+                "q_pts": q_pts,
+                "c_pts": c_pts,
+                "b_pts": b_pts,
+                "r_pts": r_pts,
+                "e_pts": e_pts,
+                "qual_pct": qual,
+                "ach_pct": ach,
+                "resp_pct": resp_pct,
+                "esc_pct": esc_pct,
             }, index=sc.index)
-            parts["Score"] = parts.sum(axis=1).round(1)
+            num_parts["Score"] = (q_pts + c_pts + b_pts + r_pts + e_pts).round(1)
 
-            order = parts["Score"].sort_values(ascending=False, kind="mergesort").index
+            order = num_parts["Score"].sort_values(ascending=False, kind="mergesort").index
             sc = sc.loc[order].copy()
-            parts = parts.loc[order].round(1)
+            num_parts = num_parts.loc[order].copy()
 
             sc["Rank"] = [str(i) for i in range(1, len(sc) + 1)]
-            sc["Rank Score"] = parts["Score"].map("{:.1f}".format)
+            sc["Rank Score"] = num_parts["Score"].map("{:.1f}".format)
+
+            def _fmt_pt_pct(pt_s, pct_s, max_pt=None):
+                out = []
+                for p, pc in zip(pt_s, pct_s):
+                    p_val = round(float(p), 1)
+                    p_str = str(int(p_val)) if float(p_val).is_integer() else f"{p_val:.1f}"
+                    if max_pt is not None and abs(float(p) - max_pt) < 1e-6:
+                        p_str = str(int(round(max_pt))) if float(max_pt).is_integer() else f"{max_pt:.1f}"
+                    out.append(f"{p_str} ({float(pc):.1f}%)")
+                return out
+
+            parts = pd.DataFrame({
+                "Quality /35": _fmt_pt_pct(num_parts["q_pts"], num_parts["qual_pct"], max_pt=35.0),
+                "Count /30": _fmt_pt_pct(num_parts["c_pts"], num_parts["ach_pct"], max_pt=30.0),
+                "Bonus /10": _fmt_pt_pct(num_parts["b_pts"], num_parts["ach_pct"], max_pt=10.0),
+                "Response /20": _fmt_pt_pct(num_parts["r_pts"], num_parts["resp_pct"], max_pt=20.0),
+                "Escalation /15": _fmt_pt_pct(num_parts["e_pts"], num_parts["esc_pct"], max_pt=15.0),
+                "Score": num_parts["Score"].round(1),
+            }, index=sc.index)
         else:
             parts = pd.DataFrame(columns=["Expert", "Quality /35", "Count /30", "Bonus /10", "Response /20", "Escalation /15", "Score"])
             sc["Rank Score"] = []
@@ -3401,7 +3419,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
         prev_kpi_scope_df = df_kpi_prev[df_kpi_prev["Assigned By"].str.lower().isin([a.lower() for a in scope_agents])] if scope_agents else df_kpi_prev
         prev_kpi_avg_per_day = (len(prev_kpi_scope_df) + prev_total_kpi_adj + sum(prev_out_req_dict.get(e.lower(), {}).get("JHAH", 0) for e in scope_agents) + sum(prev_out_req_dict.get(e.lower(), {}).get("Support Req", 0) for e in scope_agents)) / prev_sum_wd if prev_sum_wd > 0 else 0
 
-        chg_kpi_total = calc_change(total_kpi, prev_kpi_total); chg_kpi_ok = kpi_ok_pct - prev_kpi_ok_pct; chg_kpi_iss = kpi_iss_pct - prev_kpi_iss_pct; chg_kpi_avg_per_day = calc_change(kpi_curr_avg_per_day, prev_kpi_avg_per_day); chg_kpi_afr = calc_change(kpi_curr_afr_val, prev_kpi_afr_val); chg_kpi_tat = calc_change(kpi_curr_tat_val, prev_tat_val)
+        chg_kpi_total = calc_change(total_kpi, prev_kpi_total); chg_kpi_ok = kpi_ok_pct - prev_kpi_ok_pct; chg_kpi_iss = kpi_iss_pct - prev_kpi_iss_pct; chg_kpi_avg_per_day = calc_change(kpi_curr_avg_per_day, prev_kpi_avg_per_day); chg_kpi_afr = calc_change(kpi_curr_afr_val, prev_kpi_afr_val); chg_kpi_tat = calc_change(kpi_curr_tat_val, prev_kpi_tat_val)
 
         k1, k2, k3, k4, k5, k6 = st.columns(6)
         k1.markdown(kpi_colored("Tickets Count", f"{total_kpi:,}", "card-primary", chg_kpi_total, neutral=True), unsafe_allow_html=True)
