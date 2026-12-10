@@ -2262,7 +2262,7 @@ with tabs[0]:
     
     ok_pct = (ok / total * 100) if total > 0 else 0
     issue_pct = (issue / total * 100) if total > 0 else 0
-    stores_count = dfm[dfm["Store ID"] != "Unknown"]["Store ID"].nunique() if not dfm.empty else 0
+    stores_count = dfm[dfm["Store ID"] != "Unknown"]["Store ID"].nunique() if (not dfm.empty and "Store ID" in dfm.columns) else 0
     status_actions_sum = int(dfm["Status Count"].sum()) if not dfm.empty else 0
     curr_avg_per_day = (total + global_jhah + global_support) / delta_days if delta_days > 0 else 0
     
@@ -2272,12 +2272,12 @@ with tabs[0]:
     prev_issue = dfm_prev[ss_prev.str.contains("Closed", na=False, case=False) & ss_prev.str.contains("issue", na=False, case=False)].shape[0]
     
     prev_afr_val = dfm_prev["Response Take (min)"].mean() if "Response Take (min)" in dfm_prev.columns and not dfm_prev.empty else 0
-    prev_tat_val = dfm_prev["Request Take (min)"].mean() if "Request Take (min)" in df_prev_all.columns and not df_prev_all.empty else 0
+    prev_tat_val = dfm_prev["Request Take (min)"].mean() if "Request Take (min)" in dfm_prev.columns and not dfm_prev.empty else 0
     
     prev_ok_pct = (prev_ok / prev_total * 100) if prev_total > 0 else 0
     prev_issue_pct = (prev_issue / prev_total * 100) if prev_total > 0 else 0
-    prev_stores_count = dfm_prev[dfm_prev["Store ID"] != "Unknown"]["Store ID"].nunique() if not df_prev.empty else 0
-    prev_status_actions_sum = int(dfm_prev["Status Count"].sum()) if not df_prev.empty else 0
+    prev_stores_count = dfm_prev[dfm_prev["Store ID"] != "Unknown"]["Store ID"].nunique() if (not dfm_prev.empty and "Store ID" in dfm_prev.columns) else 0
+    prev_status_actions_sum = int(dfm_prev["Status Count"].sum()) if not dfm_prev.empty else 0
     prev_avg_per_day = (prev_total + prev_global_jhah + prev_global_support) / delta_days if delta_days > 0 else 0
 
     chg_total = calc_change(total, prev_total)
@@ -2291,7 +2291,7 @@ with tabs[0]:
     
     reopened_count = dfm["Is Reopen"].sum() if "Is Reopen" in dfm.columns else 0
     reopen_pct = (reopened_count / total * 100) if total > 0 else 0
-    prev_reopened_count = dfm_prev["Is Reopen"].sum() if "Is Reopen" in df_prev.columns else 0
+    prev_reopened_count = dfm_prev["Is Reopen"].sum() if "Is Reopen" in dfm_prev.columns else 0
     prev_reopen_pct = (prev_reopened_count / prev_total * 100) if prev_total > 0 else 0
     chg_reopen = reopen_pct - prev_reopen_pct
 
