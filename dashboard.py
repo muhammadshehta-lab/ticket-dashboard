@@ -193,16 +193,6 @@ def update_sheet_user_photo(uname: str, photo_str: str) -> bool:
         st.error(f"Error saving photo: {e}")
     return False
 
-def notify_admin_whatsapp(logged_in_user):
-    try:
-        if "whatsapp" in st.secrets and "api_key" in st.secrets["whatsapp"]:
-            api_key = st.secrets["whatsapp"]["api_key"]
-            phone = "+201129217380"
-            msg = f"🚨 *System Login Alert*%0AUser: *{logged_in_user}*%0ATime: {time.strftime('%Y-%m-%d %H:%M:%S')}"
-            url = f"https://api.callmebot.com/whatsapp.php?phone={phone}&text={msg}&apikey={api_key}"
-            requests.get(url, timeout=3)
-    except Exception: pass
-
 def send_performance_email(to_email, agent_name, html_content, date_range_str, admin_name="Team Leader"):
     try:
         if "smtp" in st.secrets and "email" in st.secrets["smtp"] and "password" in st.secrets["smtp"]:
@@ -1044,6 +1034,15 @@ def _att_period_from_title(title):
 def _hdr_date(h):
     m = _DATE_HDR.search(str(h))
     if not m: return None
+    for fmt in ("%d %B %Y", "%d %b %Y"):
+        try: return _dt.datetime.strptime(f"{m.group(1)} {m.group(2)} {m.group(3)}", fmt).date()
+        except ValueError: continue
+    return None
+
+
+def _hdr_date_old(h):
+    m = _DATE_HDR.search(str(h))
+    if not m: return None
     try: return _dt.datetime.strptime(f"{m.group(1)} {m.group(2)} {m.group(3)}", "%d %B %Y").date()
     except ValueError: return None
 
@@ -1110,6 +1109,7 @@ def _sync_working_days(client, today):
     att = {k: v for k, v in att.items() if k in rows_by_id}                     # VLOOKUP: Working Days rows drive the lookup
     if not att: return False, f"None of the IDs in 'Working Days' were found in «{src['title']}».", 0
     miss_txt = f" · not found in attendance file: {', '.join(missing[:6])}" if missing else ""
+    if not inside: miss_txt += f" · ⚠️ no attendance file covers {today} (used «{src['title']}») — share the new month file with the service account"
     n_rows = len(w); new_rows = []
 
     # 6) build the date block (never overwrite existing history with blanks)
@@ -1242,7 +1242,6 @@ if not st.session_state.authenticated:
                 uname = inp_u.strip().lower()
                 if uname in st.session_state.db_users and st.session_state.db_users[uname]["password_hash"] == _hash(inp_p):
                     st.session_state.failed_attempts = 0 # Reset on success
-                    notify_admin_whatsapp(st.session_state.db_users[uname]["display_name"] + " ✅ Success")
                     if "login_logs" not in st.session_state.store: st.session_state.store["login_logs"] = []
                     st.session_state.store["login_logs"].append({"Timestamp": time.strftime('%Y-%m-%d %H:%M:%S'), "Username": uname, "Display Name": st.session_state.db_users[uname]["display_name"], "Role": st.session_state.db_users[uname]["role"]})
                     _save_store()
@@ -1415,7 +1414,7 @@ with st.sidebar:
     if is_admin() and pending_count() > 0: st.warning(f"🔔 {pending_count()} pending requests")
     st.success("📡 Master Live-DB Synced")
     if is_admin() and st.button("🔄 Refresh Master Tables", use_container_width=True): st.cache_data.clear(); st.rerun()
-    if is_admin(): (st.caption if _sync_status["ok"] else st.warning)(f"📅 Working Days sync: {_sync_status['msg']}")
+    if is_admin(): (st.caption if (_sync_status["ok"] and "⚠️" not in _sync_status["msg"]) else st.warning)(f"📅 Working Days sync: {_sync_status['msg']}")
 
     sb1, sb2 = st.columns(2)
     with sb1:
@@ -1862,7 +1861,37 @@ run_overrides = _load_store().get("overrides", {})
 global_settings = run_overrides.get("GLOBAL_SETTINGS", {})
 global_target = float(global_settings.get("GLOBAL_TARGET", 0))
 global_sla_afr = float(global_settings.get("SLA_AFR", 15.0))
+global_resp_target = float(global_settings.get("RESP_TARGET", 50.0))
 global_rank_mode = str(global_settings.get("RANK_MODE", "weighted"))
+
+def apply_new_rank(sc_in, df_src):
+    """Rank = Quality 35 + Count 30 (+10 bonus, 1 pt per 5% above target, quality>=98)
+    + Response 20 (share answered within SLA, vs a target set in Manual Overrides) + Escalation 15."""
+    if sc_in.empty or df_src is None or df_src.empty or "Response Take (min)" not in df_src.columns:
+        return sc_in, pd.DataFrame()
+    s = sc_in.copy()
+    qual = s["Service Quality"].astype(str).str.rstrip("%").astype(float)
+    ach = s["% Achievement from Target"].astype(str).str.rstrip("%").astype(float)
+    tix = pd.to_numeric(s["Tickets Count"], errors="coerce").replace(0, np.nan)
+    esc = (pd.to_numeric(s["Emails Count"], errors="coerce") / tix).fillna(0)
+    d = df_src.dropna(subset=["Response Take (min)"])
+    in_sla = (d["Response Take (min)"] <= global_sla_afr).groupby(d["Assigned By"]).mean()
+    resp = s["Expert"].map(in_sla).fillna(0)
+    parts = pd.DataFrame({
+        "Quality /35": (35 - (100 - qual)).clip(0, 35),
+        "Count /30": ach.clip(0, 100) * 0.30,
+        "Bonus /10": ((ach - 100) / 5).clip(0, 10).where(qual >= 98, 0),
+        "Response /20": (resp / (global_resp_target / 100.0)).clip(0, 1) * 20,
+        "Escalation /15": esc / max(esc.max(), 1e-9) * 15,
+    }, index=s.index)
+    parts["Score"] = parts.sum(axis=1).round(1)
+    order = parts["Score"].sort_values(ascending=False, kind="mergesort").index
+    s, parts = s.loc[order].copy(), parts.loc[order].round(1)
+    s["Rank"] = [str(i) for i in range(1, len(s) + 1)]
+    s["Rank Score"] = parts["Score"].map("{:.1f}".format)
+    parts.insert(0, "Expert", s["Expert"])
+    return s, parts
+
 
 def resolve_effective_target(d_start, d_end, overrides_store, fallback_global_target):
     """Resolves daily target across [d_start, d_end] using saved period targets if present,
@@ -3014,6 +3043,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
             
             cols_order = ["Rank"] + [c for c in sc_g.columns if c != "Rank"]
             sc_g = sc_g[cols_order]
+            sc_g, _ = apply_new_rank(sc_g, df_sc_g)
             
             hic_pass = hic_counts if 'hic_counts' in locals() else pd.DataFrame()
             hrs_pass = hrs if 'hrs' in locals() else pd.DataFrame()
@@ -3451,6 +3481,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
             
         cols_sc = ["Rank"] + [col for col in sc.columns if col != "Rank"]
         sc = sc[cols_sc]
+        sc, _score_parts = apply_new_rank(sc, df_sc)
 
         kpi_scope_df = sc[sc["Expert"] == aname] if is_exp else (sc[sc["Expert"].isin(sel_agents_t2)] if sel_agents_t2 else sc.copy())
         kpi_curr_avg_per_day = (pd.to_numeric(kpi_scope_df["Tickets Count"], errors='coerce').fillna(0).sum() + pd.to_numeric(kpi_scope_df["JHAH Requests"], errors='coerce').fillna(0).sum() + pd.to_numeric(kpi_scope_df["Support Requests"], errors='coerce').fillna(0).sum()) / pd.to_numeric(kpi_scope_df["Working Days"], errors='coerce').fillna(0).sum() if pd.to_numeric(kpi_scope_df["Working Days"], errors='coerce').fillna(0).sum() > 0 else 0
@@ -3726,9 +3757,15 @@ if "👥 Team Performance & KPIs" in tabs_list:
 
         st.markdown("### 📊 Expert Performance Scorecard Dashboard")
         if global_rank_mode != "classic":
-            st.caption("🎯 **نظام الترتيب (أفضل جودة بأكبر عدد حالات):** 50% الجودة + 50% تحقيق الكاونت · مع بوابة الجودة (🏆 صدارة: جودة ≥98% وتحقيق ≥100% | ⭐ قياسية: جودة ≥90% | ⚠️ مراجعة: جودة <90%). الحافز المالي (2,500 كاونت + 600 جودة) مستقل ولا يتأثر.")
+            st.caption("🎯 **نظام الترتيب:** جودة 35 + عدد الحالات 30 (+ بونص لحد 10 عند تخطي التارجت بجودة ≥98%) + سرعة الرد 20 (مقابل مستهدف تحدده من Manual Overrides) + التصعيد 15. الحافز المالي مستقل.")
         st.info("🏆 **دليل الأوسمة (Awards):** &nbsp; ⚡ **صاروخ الاستجابة** (أقل AFR) &nbsp;|&nbsp; 🏎️ **أسرع إغلاق** (أقل TAT) &nbsp;|&nbsp; 🎯 **بطل الجودة** (أعلى Service Quality) &nbsp;|&nbsp; 🛡️ **درع الحماية** (أقل نسبة إرجاع Reopen).")
         st.markdown(f'<div class="scorecard-container">{html_table}</div>', unsafe_allow_html=True)
+        if not _score_parts.empty:
+            _sp_view = _score_parts
+            if is_exp: _sp_view = _score_parts[_score_parts["Expert"] == aname]
+            elif sel_agents_t2: _sp_view = _score_parts[_score_parts["Expert"].isin(sel_agents_t2)]
+            st.markdown("### 🏅 تفاصيل السكور")
+            st.dataframe(_sp_view, use_container_width=True, hide_index=True)
         st.divider()
 
         st.markdown("### 🔍 Quality Issues Log (Current Period)")
@@ -3881,10 +3918,12 @@ if "✏️ Manual Overrides" in tabs_list:
                     index=0 if global_rank_mode != "classic" else 1,
                     format_func=lambda k: _rm_labels[k]
                 )
+            new_resp_target = st.number_input("Response Target (% of cases answered within SLA minutes)", value=float(global_resp_target), step=5.0, min_value=1.0, max_value=100.0)
             if st.form_submit_button("💾 Save Global Parameters", use_container_width=True):
                 if "GLOBAL_SETTINGS" not in overrides(): overrides()["GLOBAL_SETTINGS"] = {}
                 overrides()["GLOBAL_SETTINGS"]["GLOBAL_TARGET"] = new_target
                 overrides()["GLOBAL_SETTINGS"]["SLA_AFR"] = new_sla
+                overrides()["GLOBAL_SETTINGS"]["RESP_TARGET"] = new_resp_target
                 overrides()["GLOBAL_SETTINGS"]["RANK_MODE"] = new_rank_mode
                 _save_store(); st.success("✅ Saved Successfully!"); st.rerun()
 
