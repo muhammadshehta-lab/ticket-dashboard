@@ -1877,12 +1877,13 @@ def apply_new_rank(sc_in, df_src):
     d = df_src.dropna(subset=["Response Take (min)"])
     in_sla = (d["Response Take (min)"] <= global_sla_afr).groupby(d["Assigned By"]).mean()
     resp = s["Expert"].map(in_sla).fillna(0)
+    team_esc = pd.to_numeric(s["Emails Count"], errors="coerce").sum() / max(pd.to_numeric(s["Tickets Count"], errors="coerce").sum(), 1)
     parts = pd.DataFrame({
         "Quality /35": (35 - (100 - qual)).clip(0, 35),
         "Count /30": ach.clip(0, 100) * 0.30,
         "Bonus /10": ((ach - 100) / 5).clip(0, 10).where(qual >= 98, 0),
         "Response /20": (resp / (global_resp_target / 100.0)).clip(0, 1) * 20,
-        "Escalation /15": esc / max(esc.max(), 1e-9) * 15,
+        "Escalation /15": (esc / max(team_esc, 1e-9)).clip(0, 1) * 15,
     }, index=s.index)
     parts["Score"] = parts.sum(axis=1).round(1)
     order = parts["Score"].sort_values(ascending=False, kind="mergesort").index
