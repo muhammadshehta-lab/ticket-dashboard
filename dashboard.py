@@ -1890,7 +1890,17 @@ def apply_new_rank(sc_in, df_src):
     s, parts = s.loc[order].copy(), parts.loc[order].round(1)
     s["Rank"] = [str(i) for i in range(1, len(s) + 1)]
     s["Rank Score"] = parts["Score"].map("{:.1f}".format)
+    _rc = f"Response % (≤{int(global_sla_afr)}m)"
+    pct = pd.DataFrame({
+        "Quality %": qual, "Achievement %": ach,
+        _rc: resp * 100.0, "Escalation %": esc * 100.0,
+    }, index=s.index).loc[order].round(1)
+    for c in pct.columns:
+        pct[c] = pct[c].map(lambda v: f"{v:.1f}%")
+    parts = parts.join(pct)
     parts.insert(0, "Expert", s["Expert"])
+    parts = parts[["Expert", "Quality %", "Quality /35", "Achievement %", "Count /30", "Bonus /10",
+                   _rc, "Response /20", "Escalation %", "Escalation /15", "Score"]]
     return s, parts
 
 
@@ -3767,6 +3777,16 @@ if "👥 Team Performance & KPIs" in tabs_list:
             elif sel_agents_t2: _sp_view = _score_parts[_score_parts["Expert"].isin(sel_agents_t2)]
             st.markdown("### 🏅 تفاصيل السكور")
             st.dataframe(_sp_view, use_container_width=True, hide_index=True)
+
+        if is_admin() and not sc.empty:
+            st.divider()
+            st.markdown("#### 📲 رسالة الواتساب الأسبوعية (أبطال الفترة)")
+            _wa_medals = ["🥇", "🥈", "🥉"]
+            _wa_top = [f"{_wa_medals[i]} {n}" for i, n in enumerate(sc.head(3)["Expert"].tolist())]
+            _wa_default = f"🏆 أبطال الفترة ({d_from} → {d_to})\n\n" + "\n".join(_wa_top) + "\n\nتسلم إيديكم يا أبطال، ومكملين بنفس الروح 💪"
+            _wa_msg = st.text_area("نص الرسالة (عدّله لو حبيت قبل الإرسال)", value=_wa_default, height=170, key=f"wa_weekly_msg_{d_from}_{d_to}")
+            st.markdown(f'<a href="https://wa.me/?text={urllib.parse.quote(_wa_msg)}" target="_blank" style="display:block; padding:0.55rem 1rem; background-color:#16a34a; color:#ffffff; text-decoration:none; border-radius:10px; font-weight:700; font-size:0.92rem; text-align:center;">📲 افتح واتساب واختار الجروب وابعت</a>', unsafe_allow_html=True)
+            st.caption("💡 اختار الفترة من الشريط الجانبي (مثلاً آخر 7 أيام) قبل ما تفتح الرسالة، وهتتحدّث لوحدها.")
         st.divider()
 
         st.markdown("### 🔍 Quality Issues Log (Current Period)")
