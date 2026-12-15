@@ -3804,7 +3804,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
 
         st.markdown("### 📊 Expert Performance Scorecard Dashboard")
         if global_rank_mode != "classic":
-            st.caption("🎯 **نظام الترتيب:** جودة 35 + عدد الحالات 30 (+ بونص لحد 10 عند تخطي التارجت بجودة ≥97%) + سرعة الرد 20 (مقابل مستهدف تحدده من Manual Overrides) + التصعيد 15. الحافز المالي مستقل.")
+            st.markdown("<div dir='rtl' style='text-align:right; font-size:0.85rem; opacity:0.85; line-height:1.9; margin:4px 0 10px;'>🎯 <b>نظام الترتيب:</b> الجودة <span dir='ltr'>35</span> · عدد الحالات <span dir='ltr'>30</span> (وبونص لحد <span dir='ltr'>10</span> عند تخطي التارجت بجودة <span dir='ltr'>≥97%</span>) · سرعة الرد <span dir='ltr'>20</span> (مقابل مستهدف تحدده من <span dir='ltr' style='white-space:nowrap'>Manual Overrides</span>) · التصعيد <span dir='ltr'>15</span>. الحافز المالي مستقل عن الترتيب.</div>", unsafe_allow_html=True)
         st.info("🏆 **دليل الأوسمة (Awards):** &nbsp; ⚡ **صاروخ الاستجابة** (أقل AFR) &nbsp;|&nbsp; 🏎️ **أسرع إغلاق** (أقل TAT) &nbsp;|&nbsp; 🎯 **بطل الجودة** (أعلى Service Quality) &nbsp;|&nbsp; 🛡️ **درع الحماية** (أقل نسبة إرجاع Reopen).")
         st.markdown(f'<div class="scorecard-container">{html_table}</div>', unsafe_allow_html=True)
         if not _score_parts.empty:
