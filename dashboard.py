@@ -1900,7 +1900,7 @@ def _render_score_table_html(parts):
 
 
 def apply_new_rank(sc_in, df_src):
-    """Rank = Quality 35 + Count 30 (+10 bonus, 1 pt per 5% above target, quality>=98)
+    """Rank = Quality 35 + Count 30 (+10 bonus, 1 pt per 5% above target, quality>=97)
     + Response 20 (share answered within SLA, vs a target set in Manual Overrides) + Escalation 15."""
     if sc_in.empty or df_src is None or df_src.empty or "Response Take (min)" not in df_src.columns:
         return sc_in, pd.DataFrame()
@@ -1916,7 +1916,7 @@ def apply_new_rank(sc_in, df_src):
     parts = pd.DataFrame({
         "Quality /35": (35 - (100 - qual)).clip(0, 35),
         "Count /30": ach.clip(0, 100) * 0.30,
-        "Bonus /10": ((ach - 100) / 5).clip(0, 10).where(qual >= 98, 0),
+        "Bonus /10": ((ach - 100) / 5).clip(0, 10).where(qual >= 97, 0),
         "Response /20": (resp / (global_resp_target / 100.0)).clip(0, 1) * 20,
         "Escalation /15": (esc / max(team_esc, 1e-9)).clip(0, 1) * 15,
     }, index=s.index)
@@ -3804,7 +3804,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
 
         st.markdown("### 📊 Expert Performance Scorecard Dashboard")
         if global_rank_mode != "classic":
-            st.caption("🎯 **نظام الترتيب:** جودة 35 + عدد الحالات 30 (+ بونص لحد 10 عند تخطي التارجت بجودة ≥98%) + سرعة الرد 20 (مقابل مستهدف تحدده من Manual Overrides) + التصعيد 15. الحافز المالي مستقل.")
+            st.caption("🎯 **نظام الترتيب:** جودة 35 + عدد الحالات 30 (+ بونص لحد 10 عند تخطي التارجت بجودة ≥97%) + سرعة الرد 20 (مقابل مستهدف تحدده من Manual Overrides) + التصعيد 15. الحافز المالي مستقل.")
         st.info("🏆 **دليل الأوسمة (Awards):** &nbsp; ⚡ **صاروخ الاستجابة** (أقل AFR) &nbsp;|&nbsp; 🏎️ **أسرع إغلاق** (أقل TAT) &nbsp;|&nbsp; 🎯 **بطل الجودة** (أعلى Service Quality) &nbsp;|&nbsp; 🛡️ **درع الحماية** (أقل نسبة إرجاع Reopen).")
         st.markdown(f'<div class="scorecard-container">{html_table}</div>', unsafe_allow_html=True)
         if not _score_parts.empty:
