@@ -1864,6 +1864,41 @@ global_sla_afr = float(global_settings.get("SLA_AFR", 15.0))
 global_resp_target = float(global_settings.get("RESP_TARGET", 50.0))
 global_rank_mode = str(global_settings.get("RANK_MODE", "weighted"))
 
+def _render_score_table_html(parts):
+    """Compact styled HTML table: each metric = points (colored) + the % it came from."""
+    rc = next(c for c in parts.columns if c.startswith("Response %"))
+    metrics = [("Quality /35", "Quality %", 35.0), ("Count /30", "Achievement %", 30.0),
+               ("Response /20", rc, 20.0), ("Escalation /15", "Escalation %", 15.0)]
+    def _clr(v, mx):
+        r = v / mx
+        return "#16a34a" if r >= 0.9 else ("#d97706" if r >= 0.7 else "#dc2626")
+    medals = {1: "🥇", 2: "🥈", 3: "🥉"}
+    head = ("<tr><th style='text-align:left'>Expert</th><th>Quality<br>/35</th><th>Count<br>/30</th>"
+            "<th>Bonus<br>/10</th><th>Response<br>/20</th><th>Escalation<br>/15</th><th>Score</th></tr>")
+    body = []
+    for _, r in parts.iterrows():
+        rk = int(r["#"])
+        tag = medals.get(rk, f"{rk}.")
+        cells = ["<td>" + tag + " " + html.escape(str(r["Expert"])) + "</td>"]
+        def _mcell(pc, qc, mx):
+            v = float(r[pc])
+            return ("<td><b style='color:" + _clr(v, mx) + "'>" + f"{v:.1f}" + "</b><br>"
+                    "<span style='font-size:0.8em; opacity:0.7'>" + str(r[qc]) + "</span></td>")
+        b = float(r["Bonus /10"])
+        bonus_cell = ("<td><b style='color:#16a34a'>+" + f"{b:.1f}" + "</b></td>") if b > 0 else "<td><span style='opacity:0.4'>—</span></td>"
+        cells.append(_mcell(*metrics[0]))      # Quality
+        cells.append(_mcell(*metrics[1]))      # Count
+        cells.append(bonus_cell)               # Bonus
+        cells.append(_mcell(*metrics[2]))      # Response
+        cells.append(_mcell(*metrics[3]))      # Escalation
+        sv = float(r["Score"])
+        cells.append("<td><b>" + f"{sv:.1f}" + "</b><div style='height:5px; border-radius:3px; "
+                     "background:rgba(100,116,139,0.25); margin-top:4px;'><div style='width:"
+                     + f"{min(100.0, sv):.0f}" + "%; height:100%; border-radius:3px; background:#2563eb;'></div></div></td>")
+        body.append("<tr>" + "".join(cells) + "</tr>")
+    return "<div class='scorecard-container'><table><thead>" + head + "</thead><tbody>" + "".join(body) + "</tbody></table></div>"
+
+
 def apply_new_rank(sc_in, df_src):
     """Rank = Quality 35 + Count 30 (+10 bonus, 1 pt per 5% above target, quality>=98)
     + Response 20 (share answered within SLA, vs a target set in Manual Overrides) + Escalation 15."""
@@ -1899,7 +1934,8 @@ def apply_new_rank(sc_in, df_src):
         pct[c] = pct[c].map(lambda v: f"{v:.1f}%")
     parts = parts.join(pct)
     parts.insert(0, "Expert", s["Expert"])
-    parts = parts[["Expert", "Quality %", "Quality /35", "Achievement %", "Count /30", "Bonus /10",
+    parts.insert(0, "#", range(1, len(parts) + 1))
+    parts = parts[["#", "Expert", "Quality %", "Quality /35", "Achievement %", "Count /30", "Bonus /10",
                    _rc, "Response /20", "Escalation %", "Escalation /15", "Score"]]
     return s, parts
 
@@ -3776,7 +3812,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
             if is_exp: _sp_view = _score_parts[_score_parts["Expert"] == aname]
             elif sel_agents_t2: _sp_view = _score_parts[_score_parts["Expert"].isin(sel_agents_t2)]
             st.markdown("### 🏅 تفاصيل السكور")
-            st.dataframe(_sp_view, use_container_width=True, hide_index=True)
+            st.markdown(_render_score_table_html(_sp_view), unsafe_allow_html=True)
 
         if is_admin() and not sc.empty:
             st.divider()
