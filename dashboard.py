@@ -1864,6 +1864,95 @@ global_sla_afr = float(global_settings.get("SLA_AFR", 15.0))
 global_resp_target = float(global_settings.get("RESP_TARGET", 50.0))
 global_rank_mode = str(global_settings.get("RANK_MODE", "weighted"))
 
+def _build_support_message(kind, name, d_from, d_to, afr=None, cpd=None, closing="", strength=None, follow_up="آخر الأسبوع"):
+    """Professional, strengths-first coaching emails: appreciation -> one focus -> concrete plan -> leader's role -> follow-up."""
+    per = f"({d_from} إلى {d_to})"
+    def _num(x):
+        try: return float(str(x).replace(",", ""))
+        except Exception: return None
+    afr_txt = f" (متوسطك الحالي {afr})" if afr and afr != "00:00:00" else ""
+    c = _num(cpd)
+    cpd_txt = f" (حالياً {c:g} حالة في اليوم)" if c else ""
+    tgt_txt = f"، مثلاً نوصل لـ {round(c * 1.1, 1):g} حالة في اليوم" if c else ""
+    hi = f"أهلاً يا {name}،\n\n"
+    bye = f"\n\n{closing}" if closing else ""
+    strength_line = (f"أكتر حاجة بتميّزك في الفترة {per} هي {strength}، وده واضح وبيتقدّر."
+                     if strength else "شايف التزامك ومجهودك المستمر، وده بيتقدّر وأساس نبني عليه.")
+
+    def _compose(intro, focus_title, focus_text, actions, my_role=None):
+        secs = [
+            "✅ اللي شغال كويس\n" + strength_line,
+            f"🎯 نقطة التركيز: {focus_title}\n{focus_text}",
+            "🛠️ خطتنا\n" + "\n".join("• " + x for x in actions),
+            "🤝 دوري أنا\n" + (my_role or "أشيل أي عقبة في إيدي، وأديك أولوية في الدعم والتوضيح، وأتابع معاك بشكل خفيف من غير ضغط."),
+            f"📅 المتابعة\nهنقعد سوا {follow_up} نشوف التقدّم ونعدّل الخطة لو احتجنا، ونحتفل بأي خطوة للقدام حتى لو صغيرة.",
+        ]
+        return hi + intro + "\n\n" + "\n\n".join(secs) + bye
+
+    if "تقدير التحسن" in kind:
+        return (f"🙌 لاحظت تقدّمك يا {name}",
+                hi + f"حبيت أقولك بنفسي: لاحظت التحسّن في شغلك مؤخراً {per}، وده مش بييجي صدفة. بييجي من اجتهاد وصبر، وده بالظبط اللي بيبني خبير قوي.\n\n"
+                "✅ اللي لفت نظري\n" + strength_line + "\n\n"
+                "🎯 الخطوة الجاية\nنحافظ على الزخم ده، ونختار بند واحد كمان نرفعه بنفس الأسلوب اللي نجح معاك.\n\n"
+                "🤝 دوري أنا\nأفضل جنبك وأدّيك أي دعم محتاجه عشان تكمّل طالع." + bye)
+    if "تحدي الأسبوع" in kind:
+        return (f"🔥 تحدي الأسبوع يا {name}",
+                hi + "عندي ليك تحدي ودّي الأسبوع الجاي، هدفه نبني سوا مش نقيّم.\n\n"
+                "✅ نقطة الانطلاق\n" + strength_line + "\n\n"
+                "🔥 التحدي\nاختار بند واحد بس تحسّنه بشكل ملحوظ (سرعة الرد، أو الجودة، أو عدد الحالات)، وحط لنفسك هدف رقمي بسيط وواقعي، وابعتهولي قبل ما نبدأ.\n\n"
+                "🛠️ ازاي نكسبه\n• ركّز على البند ده بس، وسيب الباقي على مستواه الحالي.\n• راجع نفسك دقيقتين في نص اليوم وآخره.\n• لو وقفت قدامك أي عقبة، قولي في نفس اليوم.\n\n"
+                f"📅 المتابعة\nهنقعد سوا {follow_up} نشوف النتيجة، وهشاركك رأيي بصراحة وتقدير." + bye)
+    if "كلمة وجهاً لوجه" in kind:
+        return (f"☕ جلسة تطوير سريعة يا {name}؟",
+                hi + "حابب نعمل جلسة تطوير سريعة، عشر دقايق بس، نتكلم فيها عن شغلك وطموحك. مش جلسة تقييم.\n\n"
+                "🎯 هنتكلم في\n• إيه اللي شغال معاك كويس ونكمّل عليه؟\n• إيه اللي بياخد منك مجهود أكتر من اللازم؟\n• إيه المهارة اللي نفسك تتطوّر فيها؟\n\n"
+                "🤝 دوري أنا\nأسمع، وأطلع من الجلسة بخطوتين عمليتين نبدأ بيهم.\n\n"
+                "قولي الوقت اللي يناسبك الأسبوع ده، وأنا هظبط وقتي على وقتك." + bye)
+    if "بداية جديدة" in kind:
+        return (f"🌅 بداية جديدة بخطة واضحة يا {name}",
+                _compose(f"كل فترة شغل بتعلّمنا حاجة، والفترة اللي فاتت {per} علّمتنا فين نركّز. دي معلومة مفيدة نبني عليها، مش حكم عليك.",
+                         "بند واحد نركّز عليه",
+                         "هدفنا بسيط وواضح: نختار بند واحد بس نرفعه الأسبوع ده، ونقيس تقدّمه بنهايته. مش مطلوب قفزة، المطلوب اتجاه صح.",
+                         ["نختار البند سوا في أول الأسبوع.", "هدف يومي صغير وواقعي نمشي عليه.", "أي عقبة تقابلك تتقال في نفس اليوم مش آخر الأسبوع."]))
+    if "سرعة الرد" in kind:
+        return (f"⏱️ نرفع سرعة الرد سوا يا {name}",
+                _compose("سرعة الرد من أكتر الحاجات اللي الفروع بتحسها، وهي مهارة بتتبني بالتدريب مش بالضغط، وأنا شايف إنك قادر عليها.",
+                         f"سرعة أول رد{afr_txt}",
+                         "الهدف نرفع نسبة الحالات اللي بتتردّ خلال وقت الـ SLA بشكل تدريجي، من غير ما نضحّي بالجودة.",
+                         ["ابدأ يومك بأقدم تيكت مستني.", "ابعت رد أولي مختصر للفرع حتى لو الحل هياخد وقت.",
+                          "لو التيكت محتاج وقت، سيبه بحالة واضحة واتحرك للي بعده.", "وقت الزحمة رتّب الأولويات: الأقدم والأكتر إلحاحاً الأول."]))
+    if "الجودة والدقة" in kind:
+        return (f"🔍 نبني الجودة سوا يا {name}",
+                _compose("الجودة هي اللي بتحمي المريض والفرع، وبتحمي تعبك إنت كمان، لأن الحالة اللي تتقفل صح مبترجعش تاني.",
+                         "الدقة قبل الإقفال",
+                         "هنراجع الملاحظات سوا بهدوء، ونفهم الأسباب بدل ما نركّز على الأخطاء نفسها.",
+                         ["قايمة مراجعة صغيرة من 3 نقاط قبل إقفال أي حالة (بيانات الشركة، رقم الموافقة، الإجراء).",
+                          "لو في نقطة مش واضحة في الإجراء، نشرحها سوا في جلسة قصيرة.",
+                          "نراجع كام حالة سوا الأسبوع ده كتمرين، مش تقييم."]))
+    if "رفع الإنتاجية" in kind:
+        return (f"📈 خطوة بخطوة لرفع الإنتاجية يا {name}",
+                _compose("الإنتاجية مش مجرد عدد، هي إننا نعمل أكتر بنفس المجهود بشكل أذكى، وأنا مؤمن إن عندك مساحة تكبر فيها.",
+                         f"رفع معدل الحالات اليومي{cpd_txt}",
+                         f"الهدف زيادة تدريجية وواقعية{tgt_txt}.",
+                         ["نحدد نوع الحالات اللي بياخد أكتر وقت منك، ونلاقي له طريقة أسرع أو قالب جاهز.",
+                          "ننظّم اليوم: التيكتات السريعة الأول، والمعقدة في وقت مخصص ليها.",
+                          "نتابع الرقم كل يوم مش آخر الأسبوع، عشان نعدّل بدري."]))
+    if "المتابعة والتصعيد" in kind:
+        return (f"📧 قوّة التوثيق مع شركات التأمين يا {name}",
+                _compose("المتابعة والتصعيد بالإيميل مع شركات التأمين من أهم أدوات التوثيق عندنا، بيحمي حق الفرع وبيثبت مجهودنا.",
+                         "التصعيد في الوقت المناسب",
+                         "الهدف إن كل حالة اتأخرت أو الشركة ماردّتش عليها تتصعّد بإيميل موثّق.",
+                         ["نحدد سوا متى التصعيد مناسب (تأخير في الرد، رفض غير مبرر، نقص مستندات).",
+                          "نجهّز قالب إيميل جاهز يوفّر وقتك.",
+                          "نراجع مثال حقيقي سوا عشان الصورة تكون واضحة."]))
+    # default: general build plan
+    return (f"🏗️ خطتنا للأسبوع الجاي يا {name}",
+            _compose("حبيت أقعد معاك على خطة بسيطة نبني بيها الأسبوع الجاي، مش لتقييم، لكن لأني شايف إن عندك مساحة نمو حقيقية.",
+                     "بند واحد بس",
+                     "بدل ما نشتغل على كل حاجة مرة واحدة، نختار بند واحد نرفعه الأسبوع ده. بند واحد بيتحسّن بجد أحسن من خمسة بنجري وراهم.",
+                     ["نحدد هدف يومي واضح ومعقول نمشي عليه.", "تراجع نفسك في نص اليوم وآخره، دقيقتين بس.", "أي عقبة تقابلك تقولي عليها في نفس اليوم."]))
+
+
 def _render_score_table_html(parts):
     """Compact styled HTML table: each metric = points (colored) + the % it came from."""
     rc = next(c for c in parts.columns if c.startswith("Response %"))
@@ -4262,7 +4351,7 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
                     "email": _pe
                 })
 
-        _mot_t1, _mot_t2 = st.tabs(["🌟 رسالة شكر وتقدير فردية", "📣 إيميل تحفيزي يومي للتيم"])
+        _mot_t1, _mot_t2 = st.tabs(["🌟 رسالة شكر وتحفيز فردية", "📣 إيميل تحفيزي يومي للتيم"])
 
         with _mot_t1:
             if not _email_members:
@@ -4296,30 +4385,75 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
                 _m_disp = _sel_m["display_name"]
                 _m_key_id = _sel_m["username"]
 
+                _strength_name = None
+                _sp_all = globals().get("_score_parts")
+                if _sp_all is not None and not _sp_all.empty:
+                    _sp_row = _sp_all[_sp_all["Expert"] == normalize_expert_name(_sel_m["agent_name"])]
+                    if not _sp_row.empty:
+                        _rr = _sp_row.iloc[0]
+                        _cand = {
+                            "الجودة": (float(_rr["Quality /35"]), 35.0, "🔍 دعم وتحفيز — تحسين الجودة والدقة"),
+                            "الإنتاجية": (float(_rr["Count /30"]), 30.0, "📈 دعم وتحفيز — رفع الإنتاجية"),
+                            "سرعة الرد": (float(_rr["Response /20"]), 20.0, "⏱️ دعم وتحفيز — تحسين سرعة الرد"),
+                            "المتابعة والتصعيد": (float(_rr["Escalation /15"]), 15.0, "📧 دعم وتحفيز — المتابعة والتصعيد بالإيميل"),
+                        }
+                        _wk, (_wv, _wm, _wt) = min(_cand.items(), key=lambda kv: kv[1][0] / kv[1][1])
+                        _best_k, (_bv, _bm, _bt) = max(_cand.items(), key=lambda kv: kv[1][0] / kv[1][1])
+                        if _bv / _bm >= 0.7:
+                            _strength_name = {"الجودة": "الجودة والدقة", "الإنتاجية": "الإنتاجية وحجم الشغل",
+                                              "سرعة الرد": "سرعة الرد", "المتابعة والتصعيد": "المتابعة والتوثيق مع الشركات"}[_best_k]
+                        if _wv / _wm < 0.8:
+                            st.markdown(
+                                "<div dir='rtl' style='text-align:right; padding:8px 12px; border-radius:10px; "
+                                "background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); font-size:0.9rem; margin-bottom:8px;'>"
+                                f"💡 أضعف بند عند <b>{html.escape(_m_disp)}</b>: <b>{_wk}</b> (<span dir='ltr'>{_wv:.1f}/{_wm:.0f}</span>) — القالب المقترح: {html.escape(_wt)}</div>",
+                                unsafe_allow_html=True)
                 _c_p1, _c_p2 = st.columns(2)
                 with _c_p1:
                     _preset_kind = st.selectbox(
-                        "قالب رسالة الشكر",
+                        "قالب الرسالة",
                         [
                             "⚡ سرعة الاستجابة والالتزام بالـ SLA",
                             "🎯 دقة وجودة العمل وتقليل الإرجاع",
                             "🚀 إنتاجية عالية وثبات في الأداء",
                             "🤝 أثر مباشر ودعم للتيم والشيفت",
                             "🌱 دفعة تقدير وتحفيز معنوي",
+                            "🏗️ دعم وتحفيز — خطة بناء الأسبوع",
+                            "🌅 دعم وتحفيز — بداية جديدة وفرصة تانية",
+                            "⏱️ دعم وتحفيز — تحسين سرعة الرد",
+                            "🔍 دعم وتحفيز — تحسين الجودة والدقة",
+                            "📈 دعم وتحفيز — رفع الإنتاجية",
+                            "📧 دعم وتحفيز — المتابعة والتصعيد بالإيميل",
+                            "☕ دعم وتحفيز — دعوة لكلمة وجهاً لوجه",
+                            "🔥 دعم وتحفيز — تحدي الأسبوع",
+                            "🙌 دعم وتحفيز — تقدير التحسن",
                             "✍️ رسالة مخصصة"
                         ],
                         key="mot_preset_kind"
                     )
+                _is_support = "دعم وتحفيز" in _preset_kind
                 with _c_p2:
-                    _closing_prompt = st.selectbox(
-                        "ختام تشجيعي مقترح",
-                        [
-                            "استمرارك بالمستوى ده بيفرق جداً في تجربة الفروع والفريق.",
-                            "مجهودك متشاف ومقدّر، ومكملين بنفس الروح العالية.",
-                            "إضافة حقيقية للتيم — ربنا يبارك في مجهودك ودايماً للأفضل."
-                        ],
-                        key="mot_closing_kind"
-                    )
+                    if _is_support:
+                        _closing_prompt = st.selectbox(
+                            "ختام داعم مقترح",
+                            [
+                                "ثقتي فيك كبيرة، ومتحمس أشوف خطوتك الجاية.",
+                                "أنا مؤمن بيك ومعاك خطوة بخطوة، وأي وقت تحتاجني أنا موجود.",
+                                "كل خطوة صغيرة بنبنيها سوا بتفرق، ومكمّلين.",
+                                "بابي مفتوح في أي وقت، ومتتردّدش تكلمني."
+                            ],
+                            key="mot_closing_support"
+                        )
+                    else:
+                        _closing_prompt = st.selectbox(
+                            "ختام تشجيعي مقترح",
+                            [
+                                "استمرارك بالمستوى ده بيفرق جداً في تجربة الفروع والفريق.",
+                                "مجهودك متشاف ومقدّر، ومكملين بنفس الروح العالية.",
+                                "إضافة حقيقية للتيم — ربنا يبارك في مجهودك ودايماً للأفضل."
+                            ],
+                            key="mot_closing_kind"
+                        )
 
                 _highlight_parts = []
                 if _m_stats_dict:
@@ -4332,7 +4466,12 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
                 _highlight_txt = (" (" + "، ".join(_highlight_parts) + ")") if _highlight_parts else ""
 
                 _default_subj = f"🌟 تقدير خاص لمجهودك ({_m_disp}) — {_d_from_str} إلى {_d_to_str}"
-                if "سرعة الاستجابة" in _preset_kind:
+                if _is_support:
+                    _default_subj, _support_body = _build_support_message(
+                        _preset_kind, _m_disp, _d_from_str, _d_to_str,
+                        afr=_m_stats_dict.get("AFR"), cpd=_m_stats_dict.get("Cases/Day"), closing=_closing_prompt, strength=_strength_name)
+                    _default_msg = _support_body
+                elif "سرعة الاستجابة" in _preset_kind:
                     _default_msg = (
                         f"يعطيك ألف عافية يا {_m_disp}! 👏\n\n"
                         f"حبيت أشكرك بشكل خاص على سرعتك العالية في الرد والالتزام بالـ SLA{_highlight_txt} "
@@ -4373,9 +4512,10 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
                     st.session_state["_last_kudos_sig"] = _state_sig
                     st.session_state["mot_kudos_subj"] = _default_subj
                     st.session_state["mot_kudos_body"] = _default_msg
+                    st.session_state["mot_inc_stats"] = bool(_m_stats_dict) and not _is_support
 
                 _kudos_subj = st.text_input("عنوان الإيميل", key="mot_kudos_subj")
-                _kudos_body = st.text_area("نص رسالة الشكر", height=150, key="mot_kudos_body")
+                _kudos_body = st.text_area("نص الرسالة", height=150, key="mot_kudos_body")
                 _include_my_stats = st.checkbox("إرفاق ملخص أرقامي في الفترة المحددة داخل الإيميل", value=bool(_m_stats_dict), key="mot_inc_stats")
 
                 _stats_box_html = ""
@@ -4398,6 +4538,10 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
                         f'</div>'
                     )
 
+                _hdr_title = "💛 رسالة دعم وتحفيز" if _is_support else "🌟 رسالة شكر وتقدير"
+                _hdr_grad = ("linear-gradient(135deg,#0f766e 0%,#14b8a6 100%)" if _is_support
+                             else "linear-gradient(135deg,#1d4ed8 0%,#2563eb 60%,#0ea5e9 100%)")
+                _sign_off = "معاك دايماً،" if _is_support else "مع خالص التقدير،"
                 _kudos_html = (
                     '<!DOCTYPE html><html><head><meta charset="utf-8">'
                     '<style>@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap");'
@@ -4405,16 +4549,16 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
                     '<div dir="rtl" style="text-align:right; line-height:1.8; color:#1e293b; max-width:660px; margin:0 auto; '
                     'border:1px solid #e2e8f0; border-radius:16px; background:#ffffff; overflow:hidden; '
                     'box-shadow:0 4px 14px rgba(15,23,42,0.06);">'
-                    '<div style="background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 60%,#0ea5e9 100%); '
+                    f'<div style="background:{_hdr_grad}; '
                     'padding:14px 20px; color:#ffffff; display:flex; align-items:center; justify-content:space-between;">'
-                    '<span style="font-size:16px; font-weight:800;">🌟 رسالة شكر وتقدير</span>'
+                    f'<span style="font-size:16px; font-weight:800;">{_hdr_title}</span>'
                     f'<span style="font-size:12px; background:rgba(255,255,255,0.18); padding:3px 10px; border-radius:999px;" dir="ltr">{html.escape(_d_from_str)} → {html.escape(_d_to_str)}</span>'
                     '</div>'
                     '<div style="padding:20px 22px;">'
                     f'<p style="white-space:pre-line; margin:0 0 10px 0; font-size:14.5px; color:#1e293b;">{html.escape(_kudos_body)}</p>'
                     f'{_stats_box_html}'
                     '<div style="margin-top:16px; padding-top:12px; border-top:1px dashed #cbd5e1; color:#475569; font-size:13.5px;">'
-                    'مع خالص التقدير،<br>'
+                    f'{_sign_off}<br>'
                     f'<b style="color:#0f172a; font-size:14px;">{html.escape(_admin_sender_name)}</b>'
                     '</div>'
                     '</div>'
@@ -4427,7 +4571,7 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
 
                 _kc1, _kc2 = st.columns(2)
                 with _kc1:
-                    if st.button("🚀 إرسال إيميل الشكر الآن", use_container_width=True, type="primary", key="btn_send_kudos"):
+                    if st.button("🚀 إرسال الإيميل الآن", use_container_width=True, type="primary", key="btn_send_kudos"):
                         with st.spinner("جاري إرسال الإيميل..."):
                             _ok_k = send_custom_html_email(
                                 _sel_m["email"],
@@ -4437,7 +4581,7 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
                                 _admin_sender_name
                             )
                             if _ok_k:
-                                st.success(f"✅ تم إرسال إيميل الشكر إلى {_sel_m['display_name']} ({_sel_m['email']}) بنجاح!")
+                                st.success(f"✅ تم إرسال الإيميل إلى {_sel_m['display_name']} ({_sel_m['email']}) بنجاح!")
                             else:
                                 st.error("❌ تعذر الإرسال. تأكد من إعدادات SMTP في Secrets.")
                 with _kc2:
