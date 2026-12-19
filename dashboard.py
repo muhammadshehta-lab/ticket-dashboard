@@ -2638,10 +2638,13 @@ with tabs[0]:
                 """, unsafe_allow_html=True)
     st.write("")
     
-    # ── 0C. STARS OF THE WEEK (آخر 7 أيام — بنفس نظام ترتيب الـ Scorecard) ──
-    _wk_to = df_raw["Date Only"].dropna().max() if not df_raw.empty else None
-    if _wk_to is not None and pd.notna(_wk_to):
-        _wk_from = _wk_to - timedelta(days=6)
+    # ── 0C. STARS OF THE WEEK (آخر أسبوع كامل سبت→جمعة — بنفس ترتيب الـ Scorecard) ──
+    # آخر أسبوع كامل خلص: من السبت للجمعة (الأسبوع الجاري مايتحسبش غير لما يخلص)
+    _wk_today = _att_today()
+    _wk_cur_sat = _wk_today - timedelta(days=(_wk_today.weekday() - 5) % 7)
+    _wk_from = _wk_cur_sat - timedelta(days=7)
+    _wk_to = _wk_cur_sat - timedelta(days=1)
+    if not df_raw.empty:
         _wk_target = resolve_effective_target(_wk_from, _wk_to, run_overrides, global_target)[0]
         _, _wk_all = _compute_top_performers_snapshot(
             df_raw, df_quality,
