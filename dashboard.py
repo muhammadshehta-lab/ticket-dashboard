@@ -4606,54 +4606,68 @@ if "✉️ Motivation & Daily Emails" in tabs_list:
                 _kudos_body = st.text_area("نص الرسالة", height=150, key="mot_kudos_body")
                 _include_my_stats = st.checkbox("إرفاق ملخص أرقامي في الفترة المحددة داخل الإيميل", value=bool(_m_stats_dict), key="mot_inc_stats")
 
+                def _bidi_safe(_t):
+                    # returns ESCAPED html: numbers / dates / times wrapped in LTR spans so RTL text does not scramble them
+                    _out, _last = [], 0
+                    for _m in re.finditer(r'#?\d(?:[\d:.,/\-]*\d)?%?', _t):
+                        _out.append(html.escape(_t[_last:_m.start()]))
+                        _out.append('<span dir="ltr" style="unicode-bidi:embed;">' + html.escape(_m.group(0)) + '</span>')
+                        _last = _m.end()
+                    _out.append(html.escape(_t[_last:]))
+                    return "".join(_out).replace("\n", "<br>")
+
                 _stats_box_html = ""
                 if _include_my_stats and _m_stats_dict:
-                    _chips_html = "".join(
-                        f'<div style="background:#ffffff; border:1px solid #dbeafe; border-radius:10px; padding:8px 12px; min-width:105px; flex:1; text-align:center;">'
-                        f'<div style="font-size:11px; color:#64748b; font-weight:700; margin-bottom:2px;">{html.escape(k)}</div>'
-                        f'<div style="font-size:14px; color:#0f172a; font-weight:800;" dir="ltr">{html.escape(v)}</div>'
-                        f'</div>'
-                        for k, v in _m_stats_dict.items()
-                    )
+                    _items = list(_m_stats_dict.items())
+                    _rows_html = ""
+                    for _ri in range(0, len(_items), 2):
+                        _pair = _items[_ri:_ri + 2]
+                        _tds = ""
+                        for _k, _v in _pair:
+                            _tds += (
+                                '<td width="50%" valign="top" style="padding:4px;">'
+                                '<div style="background-color:#ffffff; border:1px solid #dbeafe; border-radius:10px; padding:10px 6px; text-align:center;">'
+                                f'<div style="font-size:12px; color:#64748b; font-weight:700; margin-bottom:3px;">{html.escape(_k)}</div>'
+                                f'<div dir="ltr" style="font-size:16px; color:#0f172a; font-weight:800;">{html.escape(_v)}</div>'
+                                '</div></td>'
+                            )
+                        if len(_pair) == 1: _tds += '<td width="50%" style="padding:4px;">&nbsp;</td>'
+                        _rows_html += f'<tr>{_tds}</tr>'
                     _stats_box_html = (
-                        f'<div style="background:linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%); '
-                        f'border:1px solid #bfdbfe; border-right:4px solid #2563eb; border-radius:12px; '
-                        f'padding:14px 16px; margin:16px 0;">'
-                        f'<div style="font-size:13px; font-weight:800; color:#1e3a8a; margin-bottom:10px;">'
-                        f'📊 ملخص أدائك (<span dir="ltr">{html.escape(_d_from_str)}</span> ← <span dir="ltr">{html.escape(_d_to_str)}</span>)'
-                        f'</div>'
-                        f'<div style="display:flex; flex-wrap:wrap; gap:8px;">{_chips_html}</div>'
-                        f'</div>'
+                        '<table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" '
+                        'style="width:100%; margin:16px 0; background-color:#eff6ff; border:1px solid #bfdbfe; border-right:4px solid #2563eb; border-radius:12px;">'
+                        '<tr><td style="padding:12px 12px 6px;">'
+                        '<div style="font-size:13px; font-weight:800; color:#1e3a8a; margin-bottom:6px;">'
+                        f'📊 ملخص أدائك (<span dir="ltr">{html.escape(_d_from_str)}</span> ← <span dir="ltr">{html.escape(_d_to_str)}</span>)</div>'
+                        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;">{_rows_html}</table>'
+                        '</td></tr></table>'
                     )
 
                 _hdr_title = "💛 رسالة دعم وتحفيز" if _is_support else "🌟 رسالة شكر وتقدير"
+                _hdr_solid = "#0f766e" if _is_support else "#1d4ed8"
                 _hdr_grad = ("linear-gradient(135deg,#0f766e 0%,#14b8a6 100%)" if _is_support
                              else "linear-gradient(135deg,#1d4ed8 0%,#2563eb 60%,#0ea5e9 100%)")
                 _sign_off = "معاك دايماً،" if _is_support else "مع خالص التقدير،"
                 _kudos_html = (
-                    '<!DOCTYPE html><html><head><meta charset="utf-8">'
-                    '<style>@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap");'
-                    'body{margin:0;padding:8px;background:transparent;font-family:"Cairo",Tahoma,Arial,sans-serif;}</style></head><body>'
-                    '<div dir="rtl" style="text-align:right; line-height:1.8; color:#1e293b; max-width:660px; margin:0 auto; '
-                    'border:1px solid #e2e8f0; border-radius:16px; background:#ffffff; overflow:hidden; '
-                    'box-shadow:0 4px 14px rgba(15,23,42,0.06);">'
-                    f'<div style="background:{_hdr_grad}; '
-                    'padding:14px 20px; color:#ffffff; display:flex; align-items:center; justify-content:space-between;">'
-                    f'<span style="font-size:16px; font-weight:800;">{_hdr_title}</span>'
-                    f'<span style="font-size:12px; background:rgba(255,255,255,0.18); padding:3px 10px; border-radius:999px;" dir="ltr">{html.escape(_d_from_str)} → {html.escape(_d_to_str)}</span>'
-                    '</div>'
-                    '<div style="padding:20px 22px;">'
-                    f'<p style="white-space:pre-line; margin:0 0 10px 0; font-size:14.5px; color:#1e293b;">{html.escape(_kudos_body)}</p>'
+                    '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+                    '<style>@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap");</style></head>'
+                    '<body style="margin:0; padding:8px; background-color:transparent; font-family:Cairo, Tahoma, Arial, sans-serif;">'
+                    '<table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" '
+                    'style="width:100%; max-width:660px; margin:0 auto; border:1px solid #e2e8f0; border-radius:16px; background-color:#ffffff; border-collapse:separate;">'
+                    f'<tr><td bgcolor="{_hdr_solid}" style="background-color:{_hdr_solid}; background-image:{_hdr_grad}; padding:14px 20px; color:#ffffff; border-radius:16px 16px 0 0;">'
+                    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+                    f'<td align="right" style="font-size:16px; font-weight:800; color:#ffffff;">{_hdr_title}</td>'
+                    f'<td align="left" dir="ltr" style="font-size:12px; color:#ffffff; white-space:nowrap;">{html.escape(_d_from_str)} → {html.escape(_d_to_str)}</td>'
+                    '</tr></table></td></tr>'
+                    '<tr><td style="padding:20px 22px; text-align:right; line-height:1.8; color:#1e293b; font-size:15px;">'
+                    f'<div style="margin:0 0 10px 0;">{_bidi_safe(_kudos_body)}</div>'
                     f'{_stats_box_html}'
                     '<div style="margin-top:16px; padding-top:12px; border-top:1px dashed #cbd5e1; color:#475569; font-size:13.5px;">'
-                    f'{_sign_off}<br>'
-                    f'<b style="color:#0f172a; font-size:14px;">{html.escape(_admin_sender_name)}</b>'
-                    '</div>'
-                    '</div>'
-                    '</div></body></html>'
+                    f'{_sign_off}<br><b style="color:#0f172a; font-size:14px;">{html.escape(_admin_sender_name)}</b>'
+                    '</div></td></tr></table></body></html>'
                 )
 
-                _kudos_preview_h = 430 if _stats_box_html else 300
+                _kudos_preview_h = 580 if _stats_box_html else 330
                 st.markdown("##### 👀 معاينة الإيميل")
                 st.components.v1.html(_kudos_html, height=_kudos_preview_h, scrolling=False)
 
