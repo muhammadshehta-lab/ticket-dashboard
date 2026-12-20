@@ -829,8 +829,8 @@ def load_data_master():
             title = ws.title.strip()
             t_lower = title.lower()
             
-            # 🛑 Skip Archive 2025 to prevent lag (Lazy Loading takes care of this later)
-            if t_lower.startswith("archive 2025"):
+            # 🛑 Skip every "Archive YYYY - MM" tab to prevent lag (loaded on demand by year)
+            if t_lower.startswith("archive"):
                 continue
                 
             data = ws.get_all_values(value_render_option="UNFORMATTED_VALUE")
@@ -933,10 +933,10 @@ def load_data_master():
 
 
 # ══════════════════════════════════════════════════════════════════════════════════
-#  ARCHIVE LOADER (FOR 2025 DATA - MULTIPLE SHEETS SUPPORT)
+#  ARCHIVE LOADER (ANY YEAR: tabs named "Archive YYYY - MM", loaded on demand)
 # ══════════════════════════════════════════════════════════════════════════════════
 @st.cache_data(ttl=86400, show_spinner=False)
-def load_archive_2025():
+def load_archive_year(year):
     try:
         scopes = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive"]
         if "gspread" in st.secrets and "credentials" in st.secrets["gspread"]:
@@ -947,7 +947,7 @@ def load_archive_2025():
             archive_dfs = []
             for ws in sheet.worksheets():
                 title = ws.title.strip()
-                if title.lower().startswith("archive 2025"):
+                if title.lower().startswith(f"archive {year}"):
                     data = ws.get_all_values(value_render_option="UNFORMATTED_VALUE")
                     if len(data) > 1:
                         df = pd.DataFrame(data[1:], columns=[str(c).strip() for c in data[0]])
@@ -965,6 +965,7 @@ def load_archive_2025():
                             elif "email" in cl or "special" in cl: t = "Is Special Request(By Email)"
                             elif "hic" in cl or "insurance" in cl: t = "HIC"
                             elif "store" in cl or "branch" in cl or "pharmacy" in cl: t = "Store ID"
+                            elif "reopen" in cl: t = "Is Reopen"
                             if t and t not in seen: mp[col] = t; seen.add(t)
                         df.rename(columns=mp, inplace=True)
                         archive_dfs.append(df)
@@ -1171,6 +1172,22 @@ for col in mandatory_cols:
     if col not in df_raw.columns:
         df_raw[col] = np.nan
 
+# ── On-demand archive: load "Archive YYYY" tabs only when the requested range reaches before the live tabs ──
+_MAIN_MIN_DATE = df_raw["Date Only"].dropna().min() if not df_raw.empty else None
+_LOADED_ARCH_YEARS = set()
+
+def _with_archive(df_base, d_start, d_end):
+    if _MAIN_MIN_DATE is None or pd.isna(_MAIN_MIN_DATE) or d_start >= _MAIN_MIN_DATE:
+        return df_base
+    out = df_base
+    for yr in range(d_start.year, min(d_end.year, _MAIN_MIN_DATE.year) + 1):
+        if yr in _LOADED_ARCH_YEARS: continue
+        with st.spinner(f"📦 جاري جلب أرشيف {yr} (لأول مرة فقط)..."):
+            arch = load_archive_year(yr)
+        _LOADED_ARCH_YEARS.add(yr)
+        if not arch.empty: out = pd.concat([out, arch], ignore_index=True)
+    return out
+
 # ══════════════════════════════════════════════════════════════════════════════════
 #  SESSION STATE & SECURE PERSISTENT LOGIN
 # ══════════════════════════════════════════════════════════════════════════════════
@@ -1367,11 +1384,7 @@ with st.sidebar:
     
     PERIOD_KEY = f"{d_from}_{d_to}"
     
-    if d_from.year <= 2025 or prev_d_from.year <= 2025:
-        with st.spinner("📦 جاري جلب أرشيف 2025 (لأول مرة فقط)..."):
-            df_2025_archive = load_archive_2025()
-            if not df_2025_archive.empty:
-                df_raw = pd.concat([df_raw, df_2025_archive], ignore_index=True)
+    df_raw = _with_archive(df_raw, prev_d_from, d_to)
 
     
     sel_hic = st.multiselect("HIC", sorted(df_raw["HIC"].dropna().astype(str).unique()))
@@ -1862,6 +1875,7 @@ global_settings = run_overrides.get("GLOBAL_SETTINGS", {})
 global_target = float(global_settings.get("GLOBAL_TARGET", 0))
 global_sla_afr = float(global_settings.get("SLA_AFR", 15.0))
 global_resp_target = float(global_settings.get("RESP_TARGET", 50.0))
+global_ach_gate = float(global_settings.get("ACH_GATE", 90.0))   # min achievement % to enter Top 4 (0 = off)
 global_rank_mode = str(global_settings.get("RANK_MODE", "weighted"))
 
 def _build_support_message(kind, name, d_from, d_to, afr=None, cpd=None, closing="", strength=None, follow_up="آخر الأسبوع"):
@@ -1968,7 +1982,9 @@ def _render_score_table_html(parts):
     for _, r in parts.iterrows():
         rk = int(r["#"])
         tag = medals.get(rk, f"{rk}.")
-        cells = ["<td>" + tag + " " + html.escape(str(r["Expert"])) + "</td>"]
+        _ga = float(str(r["Achievement %"]).rstrip("%"))
+        _warn = " <span title='تحت حد الإنجاز للتوب 4' style='font-size:0.85em'>⚠️</span>" if (global_ach_gate > 0 and _ga < global_ach_gate) else ""
+        cells = ["<td>" + tag + " " + html.escape(str(r["Expert"])) + _warn + "</td>"]
         def _mcell(pc, qc, mx):
             v = float(r[pc])
             return ("<td><b style='color:" + _clr(v, mx) + "'>" + f"{v:.1f}" + "</b><br>"
@@ -2010,7 +2026,12 @@ def apply_new_rank(sc_in, df_src):
         "Escalation /15": (esc / max(team_esc, 1e-9)).clip(0, 1) * 15,
     }, index=s.index)
     parts["Score"] = parts.sum(axis=1).round(1)
-    order = parts["Score"].sort_values(ascending=False, kind="mergesort").index
+    order = list(parts["Score"].sort_values(ascending=False, kind="mergesort").index)
+    if global_ach_gate > 0:
+        _top = [i for i in order if ach[i] >= global_ach_gate][:4]
+        if len(_top) < 4:   # not enough qualified experts -> fill with the best remaining scores
+            _top += [i for i in order if i not in _top][:4 - len(_top)]
+        order = _top + [i for i in order if i not in _top]
     s, parts = s.loc[order].copy(), parts.loc[order].round(1)
     s["Rank"] = [str(i) for i in range(1, len(s) + 1)]
     s["Rank Score"] = parts["Score"].map("{:.1f}".format)
@@ -3957,6 +3978,7 @@ if "👥 Team Performance & KPIs" in tabs_list:
         st.markdown("### 📊 Expert Performance Scorecard Dashboard")
         if global_rank_mode != "classic":
             st.markdown("<div dir='rtl' style='text-align:right; font-size:0.85rem; opacity:0.85; line-height:1.9; margin:4px 0 10px;'>🎯 <b>نظام الترتيب:</b> الجودة <span dir='ltr'>35</span> · عدد الحالات <span dir='ltr'>30</span> (وبونص لحد <span dir='ltr'>10</span> عند تخطي التارجت بجودة <span dir='ltr'>≥97%</span>) · سرعة الرد <span dir='ltr'>20</span> (مقابل مستهدف تحدده من <span dir='ltr' style='white-space:nowrap'>Manual Overrides</span>) · التصعيد <span dir='ltr'>15</span>. الحافز المالي مستقل عن الترتيب.</div>", unsafe_allow_html=True)
+            if global_ach_gate > 0: st.caption(f"🔒 شرط التوب 4: لازم الإنجاز من التارجت ≥ {global_ach_gate:g}% — اللي أقل بيترتب بعد المؤهلين (⚠️ في تفاصيل السكور).")
         st.info("🏆 **دليل الأوسمة (Awards):** &nbsp; ⚡ **صاروخ الاستجابة** (أقل AFR) &nbsp;|&nbsp; 🏎️ **أسرع إغلاق** (أقل TAT) &nbsp;|&nbsp; 🎯 **بطل الجودة** (أعلى Service Quality) &nbsp;|&nbsp; 🛡️ **درع الحماية** (أقل نسبة إرجاع Reopen).")
         st.markdown(f'<div class="scorecard-container">{html_table}</div>', unsafe_allow_html=True)
         if not _score_parts.empty:
@@ -4128,11 +4150,13 @@ if "✏️ Manual Overrides" in tabs_list:
                     format_func=lambda k: _rm_labels[k]
                 )
             new_resp_target = st.number_input("Response Target (% of cases answered within SLA minutes)", value=float(global_resp_target), step=5.0, min_value=1.0, max_value=100.0)
+            new_ach_gate = st.number_input("Min Achievement % to enter Top 4 (0 = off)", value=float(global_ach_gate), step=5.0, min_value=0.0, max_value=100.0)
             if st.form_submit_button("💾 Save Global Parameters", use_container_width=True):
                 if "GLOBAL_SETTINGS" not in overrides(): overrides()["GLOBAL_SETTINGS"] = {}
                 overrides()["GLOBAL_SETTINGS"]["GLOBAL_TARGET"] = new_target
                 overrides()["GLOBAL_SETTINGS"]["SLA_AFR"] = new_sla
                 overrides()["GLOBAL_SETTINGS"]["RESP_TARGET"] = new_resp_target
+                overrides()["GLOBAL_SETTINGS"]["ACH_GATE"] = new_ach_gate
                 overrides()["GLOBAL_SETTINGS"]["RANK_MODE"] = new_rank_mode
                 _save_store(); st.success("✅ Saved Successfully!"); st.rerun()
 
@@ -4304,8 +4328,9 @@ if "⚖️ Period Comparison" in tabs_list:
             p1_from, p1_to = p1_dates
             p2_from, p2_to = p2_dates
             
-            df_p1 = df_raw[(df_raw["Date Only"] >= p1_from) & (df_raw["Date Only"] <= p1_to)].copy()
-            df_p2 = df_raw[(df_raw["Date Only"] >= p2_from) & (df_raw["Date Only"] <= p2_to)].copy()
+            df_pc = _with_archive(df_raw, min(p1_from, p2_from), max(p1_to, p2_to))
+            df_p1 = df_pc[(df_pc["Date Only"] >= p1_from) & (df_pc["Date Only"] <= p1_to)].copy()
+            df_p2 = df_pc[(df_pc["Date Only"] >= p2_from) & (df_pc["Date Only"] <= p2_to)].copy()
             
             if sel_hic:
                 df_p1 = df_p1[df_p1["HIC"].isin(sel_hic)]
