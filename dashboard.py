@@ -2465,6 +2465,7 @@ if is_admin() and st.checkbox("🔍 كشف الطلبات غير المعروف�
 tabs_list = ["📈 Operational Insights"]
 if is_admin(): tabs_list.extend(["🏪 Stores Analysis", "🔮 Workload Forecast", "👥 Team Performance & KPIs", "✏️ Manual Overrides", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison", "✉️ Motivation & Daily Emails"])
 elif st.session_state.role == "expert": tabs_list.extend(["🏪 Stores Analysis", "👥 Team Performance & KPIs", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison"])
+elif st.session_state.role == "supervisor": tabs_list.extend(["🏪 Stores Analysis", "🔮 Workload Forecast", "⚖️ Period Comparison"])   # administrative role: aggregate views only, no per-employee data
 
 
 tabs = st.tabs(tabs_list)
