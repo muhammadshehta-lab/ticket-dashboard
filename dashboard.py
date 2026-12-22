@@ -57,16 +57,37 @@ def _load_store() -> dict:
     import copy
     return copy.deepcopy(_load_store_cached())
 
-def _save_store():
+_STORE_MAX_CHARS = 49000      # a Google Sheets cell holds at most 50,000 characters
+
+def _store_payload() -> str:
+    store = st.session_state.store
+    logs = store.get("login_logs", [])
+    if len(logs) > 150: store["login_logs"] = logs[-150:]
+    s = json.dumps(store, ensure_ascii=False, separators=(",", ":"))
+    if len(s) > _STORE_MAX_CHARS and store.get("login_logs"):
+        store["login_logs"] = store["login_logs"][-30:]
+        s = json.dumps(store, ensure_ascii=False, separators=(",", ":"))
+    return s
+
+def _save_store() -> bool:
     try:
         scopes = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive"]
         if "gspread" in st.secrets and "credentials" in st.secrets["gspread"]:
+            payload = _store_payload()
+            if len(payload) > _STORE_MAX_CHARS:
+                raise ValueError(f"system state is too large ({len(payload):,} chars, cell limit is 50,000)")
             creds = Credentials.from_service_account_info(json.loads(st.secrets["gspread"]["credentials"]), scopes=scopes)
             client = gspread.authorize(creds)
             ws = client.open("AlDawaa Tickets Data").worksheet("System_State")
-            ws.update_acell('A1', json.dumps(st.session_state.store))
+            ws.update_acell('A1', payload)
             _load_store_cached.clear()
-    except Exception as e: print(f"Store save error: {e}")
+            st.session_state.pop("_store_save_err", None)
+            return True
+    except Exception as e:
+        print(f"Store save error: {e}")
+        st.session_state["_store_save_err"] = str(e)[:300]
+        st.error(f"⚠️ فشل حفظ الإعدادات: {str(e)[:300]}")
+    return False
 def _hash(pw: str) -> str: return hashlib.sha256(pw.encode()).hexdigest()
 
 def format_sheet_date_val(val):
@@ -1194,8 +1215,15 @@ def _with_archive(df_base, d_start, d_end):
 SESSION_DURATION_HOURS = 12  
 
 import hmac
+def _auth_secret():
+    s = st.secrets.get("auth", {}).get("secret")
+    if s: return str(s)
+    cred = st.secrets.get("gspread", {}).get("credentials", "")      # private -> safe fallback if auth.secret is missing
+    return hashlib.sha256(("aldawaa-session|" + str(cred)).encode()).hexdigest() if cred else None
+
 def generate_signed_token(uname: str, exp_timestamp: str) -> str:
-    secret = st.secrets.get("auth", {}).get("secret", "SECRET_ALDAWAA_TOKEN_DEFAULT_CHANGE_ME")
+    secret = _auth_secret()
+    if not secret: return ""
     return hmac.new(secret.encode(), f"{uname}|{exp_timestamp}".encode(), "sha256").hexdigest()
 
 st.session_state.store = _load_store()
@@ -1207,7 +1235,7 @@ if "authenticated" not in st.session_state:
         q_usr, q_tok, q_exp = st.query_params["usr"], st.query_params["tok"], st.query_params["exp"]
         try: is_expired = int(time.time()) > int(q_exp)
         except ValueError: is_expired = True
-        if not is_expired and hmac.compare_digest(generate_signed_token(q_usr, q_exp), q_tok):
+        if not is_expired and q_tok and hmac.compare_digest(generate_signed_token(q_usr, q_exp), q_tok):
             st.session_state.username = q_usr
             st.session_state.authenticated = True
 
@@ -1426,6 +1454,7 @@ with st.sidebar:
     st.markdown("<br><br>", unsafe_allow_html=True); st.divider()
     if is_admin() and pending_count() > 0: st.warning(f"🔔 {pending_count()} pending requests")
     st.success("📡 Master Live-DB Synced")
+    if is_admin() and st.session_state.get("_store_save_err"): st.error("⚠️ آخر حفظ للإعدادات فشل: " + st.session_state["_store_save_err"])
     if is_admin() and st.button("🔄 Refresh Master Tables", use_container_width=True): st.cache_data.clear(); st.rerun()
     if is_admin(): (st.caption if (_sync_status["ok"] and "⚠️" not in _sync_status["msg"]) else st.warning)(f"📅 Working Days sync: {_sync_status['msg']}")
 
@@ -1534,7 +1563,7 @@ def get_roster_stats(roster_df, start_date, end_date):
                             # It's some text meaning they are not working
                             if any(x in v for x in ['sick', 'مرضي', 'مرضى']):
                                 sick_count += 1
-                            elif any(x in v for x in ['annual', 'v', 'a', 'vacation', 'حج', 'سنوي', 'سنوى']):
+                            elif v in ('v', 'a') or any(x in v for x in ['annual', 'vacation', 'حج', 'سنوي', 'سنوى']):
                                 ann_count += 1
                             elif any(x in v for x in ['casual', 'عارضة', 'عارضه', 'وفاة']):
                                 cas_count += 1
@@ -1548,28 +1577,6 @@ def get_roster_stats(roster_df, start_date, end_date):
                     counts[exp]["cas"] = cas_count
                     counts[exp]["sick"] = sick_count
                     
-    return counts
-    valid_cols = []
-    for col in roster_df.columns:
-        col_date = parse_col_date_header(col)
-        if col_date and start_date <= col_date <= end_date:
-            valid_cols.append(col)
-
-    df_r_str = roster_df.astype(str)
-    for exp in OFFICIAL_EXPERTS:
-        exp_id = EXPERT_ID_MAP.get(exp, "")
-        if exp_id:
-            mask = df_r_str.apply(lambda row: str(exp_id).strip().lower() in [str(x).strip().lower() for x in row.values], axis=1)
-            exp_rows = df_r_str[mask]
-            if not exp_rows.empty and valid_cols:
-                safe_cols = [c for c in valid_cols if c in exp_rows.columns]
-                if safe_cols:
-                    vals_lower = [str(v).strip().lower() for v in exp_rows[safe_cols].values.flatten()]
-                    counts[exp]["off"] = sum(1 for v in vals_lower if v in ['off', 'اوف', 'أوف', 'راحة', 'غياب', 'انقطاع'])
-                    counts[exp]["ann"] = sum(1 for v in vals_lower if v in ['annual', 'v', 'a', 'vacation', 'أجازة حج', 'اجازة حج'])
-                    counts[exp]["cas"] = sum(1 for v in vals_lower if v in ['casual', 'عارضة', 'عارضه', 'عارضة علي الحساب', 'حالة وفاة'])
-                    counts[exp]["sick"] = sum(1 for v in vals_lower if v in ['sick', 'مرضي', 'مرضى'])
-                    counts[exp]["wd"] = sum(1 for v in vals_lower if v and v not in EXCLUSION_LIST)
     return counts
 
 curr_roster_counts = get_roster_stats(df_roster, d_from, d_to)
@@ -2460,30 +2467,6 @@ if is_admin(): tabs_list.extend(["🏪 Stores Analysis", "🔮 Workload Forecast
 elif st.session_state.role == "expert": tabs_list.extend(["🏪 Stores Analysis", "👥 Team Performance & KPIs", "🧑‍🤝‍🧑 Team Profiles", "🌟 Great Achievements", "⚖️ Period Comparison"])
 
 
-_latest_mvp_snap, _top3_snap = _compute_top_performers_snapshot(
-    df_raw,
-    df_quality,
-    df_bonus_raw if "df_bonus_raw" in globals() else pd.DataFrame(),
-    df_roster,
-    df_out_req,
-    run_overrides,
-    d_from,
-    d_to,
-    effective_target,
-)
-
-if "top_perf_popup_mode" not in st.session_state:
-    st.session_state.top_perf_popup_mode = "latest"
-if "top_perf_popup_shown_key" not in st.session_state:
-    st.session_state.top_perf_popup_shown_key = ""
-if "top_perf_popup_open_now" not in st.session_state:
-    st.session_state.top_perf_popup_open_now = False
-
-_popup_period_sig = f"{me()}|{d_from}|{d_to}"
-if (_latest_mvp_snap or _top3_snap) and st.session_state.top_perf_popup_shown_key != _popup_period_sig:
-    st.session_state.top_perf_popup_shown_key = _popup_period_sig
-    st.session_state.top_perf_popup_open_now = True
-
 tabs = st.tabs(tabs_list)
 
 # ── TAB 1 — Operational Insights ────────────────────────────
@@ -3025,7 +3008,7 @@ document.getElementById("bar-div").on("plotly_deselect", function() {{
 
             _shift_order = ["☕ Morning (7AM-3PM)", "🔥 Evening (3PM-11PM)", "🌙 Night (11PM-7AM)"]
             _df_sh["Clinic_Shift"] = _df_sh["Hour"].apply(_map_clinic_shift)
-            _df_sh["_sla_ok"] = (_df_sh["Response Take (min)"] <= global_sla_afr).astype(float)
+            _df_sh["_sla_ok"] = (_df_sh["Response Take (min)"] <= global_sla_afr).astype(float).where(_df_sh["Response Take (min)"].notna())
 
             _sh_agg = _df_sh.groupby("Clinic_Shift").agg(
                 Volume=("Request ID", "count"),
@@ -3977,8 +3960,9 @@ if "👥 Team Performance & KPIs" in tabs_list:
 
         st.markdown("### 📊 Expert Performance Scorecard Dashboard")
         if global_rank_mode != "classic":
-            st.markdown("<div dir='rtl' style='text-align:right; font-size:0.85rem; opacity:0.85; line-height:1.9; margin:4px 0 10px;'>🎯 <b>نظام الترتيب:</b> الجودة <span dir='ltr'>35</span> · عدد الحالات <span dir='ltr'>30</span> (وبونص لحد <span dir='ltr'>10</span> عند تخطي التارجت بجودة <span dir='ltr'>≥97%</span>) · سرعة الرد <span dir='ltr'>20</span> (مقابل مستهدف تحدده من <span dir='ltr' style='white-space:nowrap'>Manual Overrides</span>) · التصعيد <span dir='ltr'>15</span>. الحافز المالي مستقل عن الترتيب.</div>", unsafe_allow_html=True)
-            if global_ach_gate > 0: st.caption(f"🔒 شرط التوب 4: لازم الإنجاز من التارجت ≥ {global_ach_gate:g}% — اللي أقل بيترتب بعد المؤهلين (⚠️ في تفاصيل السكور).")
+            _gate_txt = (f"<b>شرط التوب 4:</b> إنجاز <span dir='ltr'>≥{global_ach_gate:g}%</span> من التارجت "
+                         "(⚠️ في تفاصيل السكور لمن هو أقل). ") if global_ach_gate > 0 else ""
+            st.markdown(f"<div dir='rtl' style='text-align:right; font-size:0.85rem; opacity:0.85; line-height:1.9; margin:4px 0 10px;'>🎯 <b>نظام الترتيب:</b> الجودة <span dir='ltr'>35</span> · عدد الحالات <span dir='ltr'>30</span> (وبونص لحد <span dir='ltr'>10</span> عند تخطي التارجت بجودة <span dir='ltr'>≥97%</span>) · سرعة الرد <span dir='ltr'>20</span> (مقابل مستهدف تحدده من <span dir='ltr' style='white-space:nowrap'>Manual Overrides</span>) · التصعيد <span dir='ltr'>15</span>. {_gate_txt}الحافز المالي مستقل عن الترتيب.</div>", unsafe_allow_html=True)
         st.info("🏆 **دليل الأوسمة (Awards):** &nbsp; ⚡ **صاروخ الاستجابة** (أقل AFR) &nbsp;|&nbsp; 🏎️ **أسرع إغلاق** (أقل TAT) &nbsp;|&nbsp; 🎯 **بطل الجودة** (أعلى Service Quality) &nbsp;|&nbsp; 🛡️ **درع الحماية** (أقل نسبة إرجاع Reopen).")
         st.markdown(f'<div class="scorecard-container">{html_table}</div>', unsafe_allow_html=True)
         if not _score_parts.empty:
@@ -4158,7 +4142,7 @@ if "✏️ Manual Overrides" in tabs_list:
                 overrides()["GLOBAL_SETTINGS"]["RESP_TARGET"] = new_resp_target
                 overrides()["GLOBAL_SETTINGS"]["ACH_GATE"] = new_ach_gate
                 overrides()["GLOBAL_SETTINGS"]["RANK_MODE"] = new_rank_mode
-                _save_store(); st.success("✅ Saved Successfully!"); st.rerun()
+                if _save_store(): st.success("✅ Saved Successfully!"); st.rerun()
 
         st.divider()
         st.markdown("### 🤫 Secret Agent Ticket Adjustments (Daily Tasks)")
