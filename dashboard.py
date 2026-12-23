@@ -2305,6 +2305,165 @@ def get_period_adjustments(d_start, d_end):
 
 
 
+# ══════════════════════════════════════════════════════════════════════════════════
+#  SHARE CARD (نجم اليوم / نجوم الأسبوع كصورة جاهزة للواتساب)
+# ══════════════════════════════════════════════════════════════════════════════════
+_SHARE_CARD_HTML = r'''<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&display=swap');
+*{box-sizing:border-box} body{margin:0;padding:4px;font-family:Cairo,Tahoma,Arial,sans-serif;background:transparent}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+button{font-family:inherit;font-weight:700;font-size:14px;padding:9px 16px;border-radius:10px;border:0;cursor:pointer;color:#fff;background:linear-gradient(135deg,#2563eb,#4f46e5)}
+button.alt{background:#16a34a}
+#msg{font-size:13px;color:#64748b}
+#out{width:100%;max-width:560px;border-radius:14px;display:block;box-shadow:0 6px 18px rgba(15,23,42,.25)}
+</style></head><body>
+<div class="bar"><button id="dl">⬇️ تحميل الصورة</button><button id="cp" class="alt">📋 نسخ الصورة</button><span id="msg">جاري تجهيز الصورة…</span></div>
+<img id="out" alt="share card">
+<script>
+const SPEC = __SPEC__;
+// <draw>
+function fitFont(ctx, text, maxW, startPx, minPx, weight, F) {
+  let px = startPx;
+  while (px > minPx) { ctx.font = weight + ' ' + px + 'px ' + F; if (ctx.measureText(text).width <= maxW) break; px -= 2; }
+  ctx.font = weight + ' ' + px + 'px ' + F; return px;
+}
+function wrapLines(ctx, text, maxW, maxLines) {
+  const words = String(text).split(/\s+/).filter(Boolean), lines = []; let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) { const keep = lines.slice(0, maxLines); keep[maxLines - 1] += '…'; return keep; }
+  return lines;
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function initials(name) { return String(name).split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join(''); }
+function drawPhoto(ctx, img, cx, cy, r, color, F, name) {
+  ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 40; ctx.beginPath(); ctx.arc(cx, cy, r + 12, 0, Math.PI * 2);
+  ctx.fillStyle = color; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+  if (img) {
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, side = Math.min(iw, ih);
+    const sx = (iw - side) / 2, sy = Math.max(0, (ih - side) * 0.2);
+    ctx.drawImage(img, sx, sy, side, side, cx - r, cy - r, r * 2, r * 2);
+  } else {
+    const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r); g.addColorStop(0, '#334155'); g.addColorStop(1, '#0f172a');
+    ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 ' + Math.round(r * 0.8) + 'px ' + F;
+    ctx.fillText(initials(name), cx, cy + r * 0.04);
+  }
+  ctx.restore();
+  ctx.lineWidth = 8; ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.stroke();
+}
+function drawBadge(ctx, n, cx, cy, r, color, F) {
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = color; ctx.fill(); ctx.restore();
+  ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 ' + Math.round(r * 1.15) + 'px ' + F;
+  ctx.fillText(String(n), cx, cy + r * 0.06);
+}
+function drawNameBlock(ctx, name, stats, cx, y, maxW, namePx, F) {
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  fitFont(ctx, name, maxW, namePx, 26, '800', F);
+  let lines = [name];
+  if (ctx.measureText(name).width > maxW) lines = wrapLines(ctx, name, maxW, 2);
+  const lh = parseInt(ctx.font.match(/(\d+)px/)[1]) * 1.2;
+  lines.forEach((l, i) => ctx.fillText(l, cx, y + i * lh));
+  let yy = y + (lines.length - 1) * lh;
+  if (stats) {
+    ctx.font = '600 26px ' + F; ctx.fillStyle = 'rgba(255,255,255,.88)';
+    wrapLines(ctx, stats, maxW, 2).forEach((l, i) => ctx.fillText(l, cx, yy + 46 + i * 34));
+  }
+}
+function drawShareCard(ctx, W, H, spec, imgs, F) {
+  F = F || 'Cairo, Tahoma, Arial, sans-serif';
+  const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b1d4d'); bg.addColorStop(0.55, '#1740b8'); bg.addColorStop(1, '#0ea5e9');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W / 2, H * 0.43, 40, W / 2, H * 0.43, W * 0.72);
+  glow.addColorStop(0, 'rgba(245,158,11,.32)'); glow.addColorStop(1, 'rgba(245,158,11,0)'); ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 46; i++) { ctx.beginPath(); ctx.arc(rnd() * W, rnd() * H, 2 + rnd() * 5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,' + (0.08 + rnd() * 0.2) + ')'; ctx.fill(); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '700 26px ' + F; ctx.fillText('AL-DAWAA  |  APPROVALS TEAM', W / 2, 78);
+  ctx.fillStyle = '#fbbf24'; fitFont(ctx, spec.title, W - 140, 88, 48, '800', F); ctx.fillText(spec.title, W / 2, 184);
+  ctx.font = '700 34px ' + F; const subW = ctx.measureText(spec.sub).width + 64;
+  ctx.fillStyle = 'rgba(255,255,255,.14)'; roundRect(ctx, W / 2 - subW / 2, 214, subW, 54, 27); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.fillText(spec.sub, W / 2, 252);
+  const COL = ['#f59e0b', '#cbd5e1', '#d97706'], P = spec.people || [];
+  if (spec.kind === 'day' && P[0]) {
+    const cx = W / 2, cy = 520, r = 190;
+    drawPhoto(ctx, imgs[0], cx, cy, r, COL[0], F, P[0].name); drawBadge(ctx, '★', cx + r * 0.72, cy + r * 0.72, 44, COL[0], F);
+    drawNameBlock(ctx, P[0].name, P[0].stats, cx, 790, W - 160, 72, F);
+  } else if (P.length) {
+    const pos = [{ x: W / 2, y: 500, r: 150, np: 46 }, { x: W * 0.2, y: 560, r: 112, np: 34 }, { x: W * 0.8, y: 560, r: 112, np: 34 }];
+    P.slice(0, 3).forEach((p, i) => {
+      const q = pos[i];
+      drawPhoto(ctx, imgs[i], q.x, q.y, q.r, COL[i], F, p.name); drawBadge(ctx, i + 1, q.x + q.r * 0.72, q.y + q.r * 0.72, i === 0 ? 38 : 30, COL[i], F);
+      drawNameBlock(ctx, p.name, p.stats, q.x, q.y + q.r + 62, i === 0 ? 360 : 300, q.np, F);
+    });
+  }
+  if (spec.caption) {
+    ctx.font = '700 40px ' + F;
+    const rtl = /[\u0600-\u06FF]/.test(spec.caption);
+    try { ctx.direction = rtl ? 'rtl' : 'ltr'; } catch (e) {}
+    const lines = wrapLines(ctx, spec.caption, W - 220, 2), ph = 40 + lines.length * 58;
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; roundRect(ctx, 70, H - ph - 56, W - 140, ph, 28); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+    lines.forEach((l, i) => ctx.fillText(l, W / 2, H - ph - 56 + 62 + i * 58));
+    try { ctx.direction = 'ltr'; } catch (e) {}
+  }
+}
+// </draw>
+function loadImg(src) {
+  return new Promise(res => {
+    if (!src) return res(null);
+    const im = new Image(); if (!/^data:/.test(src)) im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer';
+    const t = setTimeout(() => res(null), 7000);
+    im.onload = () => { clearTimeout(t); res(im); }; im.onerror = () => { clearTimeout(t); res(null); }; im.src = src;
+  });
+}
+(async function () {
+  const msg = document.getElementById('msg'), out = document.getElementById('out');
+  try { await document.fonts.load('800 40px Cairo'); await document.fonts.load('700 30px Cairo'); } catch (e) {}
+  const imgs = await Promise.all((SPEC.people || []).map(p => loadImg(p.photo)));
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1080;
+  drawShareCard(c.getContext('2d'), 1080, 1080, SPEC, imgs);
+  c.toBlob(blob => {
+    const url = URL.createObjectURL(blob); out.src = url; msg.textContent = 'الصورة جاهزة 1080×1080';
+    document.getElementById('dl').onclick = () => { const a = document.createElement('a'); a.href = url; a.download = (SPEC.filename || 'star') + '.png'; document.body.appendChild(a); a.click(); a.remove(); };
+    document.getElementById('cp').onclick = async () => {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); msg.textContent = '✅ اتنسخت، الصق في الواتس'; }
+      catch (e) { msg.textContent = 'النسخ مش متاح هنا: كليك يمين على الصورة ← Copy image'; }
+    };
+  }, 'image/png');
+})();
+</script></body></html>
+'''
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _photo_for_card(url: str) -> str:
+    """Photos are inlined as data URIs so the canvas can export a clean PNG (cross-site images would block the export)."""
+    url = str(url or "").strip()
+    if not url or url.startswith("data:image"): return url
+    try:
+        r = requests.get(url, timeout=5, headers={"User-Agent": "Mozilla/5.0"})
+        ct = r.headers.get("content-type", "").split(";")[0].strip().lower()
+        if r.status_code == 200 and ct.startswith("image/") and len(r.content) < 3_000_000:
+            return f"data:{ct};base64," + base64.b64encode(r.content).decode("ascii")
+    except Exception:
+        pass
+    return url
+
+def _share_card(spec: dict, height: int = 700):
+    import streamlit.components.v1 as components
+    payload = json.dumps(spec, ensure_ascii=False).replace("</", "<\\/")
+    components.html(_SHARE_CARD_HTML.replace("__SPEC__", payload), height=height, scrolling=False)
+
 def _compute_top_performers_snapshot(df_all_tickets, df_q_all, df_b_all, roster_df, out_req_df, overrides_store, d_start, d_end, target_val, return_all=False):
     """Returns (latest_top_expert_dict_or_None, top3_list_of_dicts)."""
     if df_all_tickets is None or df_all_tickets.empty or "Date Only" not in df_all_tickets.columns:
@@ -2704,6 +2863,28 @@ with tabs[0]:
                 f'<div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:18px;">{_wk_cards}</div>',
                 unsafe_allow_html=True,
             )
+
+    # ── 0D. صورة جاهزة للواتساب (أدمن) ──
+    if is_admin():
+        with st.expander("📸 صورة جاهزة للواتساب (نجوم الأسبوع / نجم اليوم)", expanded=False):
+            _sh_kind = st.radio("اختار الصورة", ["🌟 نجوم الأسبوع", "⭐ نجم اليوم"], horizontal=True, key="share_kind")
+            _sh_c1, _sh_c2 = st.columns([1, 2])
+            with _sh_c1: _sh_nums = st.checkbox("إظهار الأرقام على الصورة", value=False, key="share_nums")
+            with _sh_c2: _sh_cap = st.text_input("جملة تحفيزية على الصورة (اختياري)", value="تسلم إيديكم يا أبطال 💪", key="share_cap")
+            _sh_spec = None
+            _wk3 = globals().get("_wk_top3")
+            if "الأسبوع" in _sh_kind and _wk3:
+                _sh_spec = {"kind": "week", "title": "STARS OF THE WEEK", "sub": f"{_wk_from}  →  {_wk_to}",
+                            "caption": _sh_cap.strip(), "filename": f"stars-of-the-week-{_wk_to}",
+                            "people": [{"name": s["expert"], "photo": _photo_for_card(_get_expert_photo(s["expert"])),
+                                        "stats": (f"🏅 {s['score']} · 🎯 {s['ach']:.0f}% · {s['cpd']}/day" if _sh_nums else "")} for s in _wk3]}
+            elif "اليوم" in _sh_kind and globals().get("_mvp_name"):
+                _sh_spec = {"kind": "day", "title": "STAR OF THE DAY", "sub": str(_latest_day),
+                            "caption": _sh_cap.strip(), "filename": f"star-of-the-day-{_latest_day}",
+                            "people": [{"name": _mvp_name, "photo": _photo_for_card(_mvp_photo),
+                                        "stats": (f"🎫 {_mvp_tix} tickets · ⏱️ AFR {_mvp_afr} · {_mvp_q_badge}" if _sh_nums else "")}]}
+            if _sh_spec: _share_card(_sh_spec)
+            else: st.info("مفيش بيانات كفاية لعمل الصورة دي في الفترة الحالية.")
 
     if is_admin():
         with st.expander("🛠️ System Debug Info (Admin Only)"):
