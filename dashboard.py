@@ -264,7 +264,7 @@ def send_approval_email(to_email, name, uid, admin_name="Team Leader"):
             msg['Subject'] = "✅ AlDawaa Dashboard Access Approved"
             msg['From'] = f"{admin_name} <{sender_email}>"
             msg['To'] = to_email
-            dashboard_url = "https://aldawaa-requests.streamlit.app" 
+            dashboard_url = str(st.secrets.get("app", {}).get("url", "https://approvals-team.streamlit.app")).strip()   # optional override: [app] url = "..." in secrets
             body = f"Dear {name},\n\nYour request to access the AlDawaa In-Store Requests Dashboard has been successfully approved.\n\nHere are your login credentials:\n- Username / ID: {uid}\n- Temporary Password: {uid}\n\n(Note: You will be required to set a new, secure password upon your first login).\n\nYou can access the dashboard via the link below:\n{dashboard_url}\n\nBest regards,\n{admin_name}"
             msg.set_content(body)
             with smtplib.SMTP('smtp.gmail.com', 587) as server:
@@ -2400,11 +2400,11 @@ function drawShareCard(ctx, W, H, spec, imgs, F) {
     drawPhoto(ctx, imgs[0], cx, cy, r, COL[0], F, P[0].name); drawBadge(ctx, '★', cx + r * 0.72, cy + r * 0.72, 44, COL[0], F);
     drawNameBlock(ctx, P[0].name, P[0].stats, cx, 790, W - 160, 72, F);
   } else if (P.length) {
-    const pos = [{ x: W / 2, y: 500, r: 150, np: 46 }, { x: W * 0.2, y: 560, r: 112, np: 34 }, { x: W * 0.8, y: 560, r: 112, np: 34 }];
+    const pos = [{ x: W / 2, y: 500, r: 150, np: 46 }, { x: W * 0.17, y: 560, r: 112, np: 34 }, { x: W * 0.83, y: 560, r: 112, np: 34 }];
     P.slice(0, 3).forEach((p, i) => {
       const q = pos[i];
       drawPhoto(ctx, imgs[i], q.x, q.y, q.r, COL[i], F, p.name); drawBadge(ctx, i + 1, q.x + q.r * 0.72, q.y + q.r * 0.72, i === 0 ? 38 : 30, COL[i], F);
-      drawNameBlock(ctx, p.name, p.stats, q.x, q.y + q.r + 62, i === 0 ? 360 : 300, q.np, F);
+      drawNameBlock(ctx, p.name, p.stats, q.x, q.y + q.r + 62, i === 0 ? 330 : 280, q.np, F);
     });
   }
   if (spec.caption) {
